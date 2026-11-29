@@ -24,6 +24,13 @@ setup(
     long_description=readme(),
     long_description_content_type="text/markdown",
     python_requires=">=3.10,<3.13",
+    classifiers=[
+        "Operating System :: OS Independent",
+        "Programming Language :: Python :: 3",
+        "Programming Language :: Python :: 3.10",
+        "Programming Language :: Python :: 3.11",
+        "Programming Language :: Python :: 3.12",
+    ],
     include_package_data=True,
     entry_points={
         "console_scripts": [

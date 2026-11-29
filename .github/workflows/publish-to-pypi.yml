@@ -1,13 +1,16 @@
-# This GitHub Action will only push to PyPI if the branch is tagged and then merged to main.
-# Tag the branch with:
-# $ git push REMOTE-NAME TAG-NAME
+# Build distribution packages on pushes to main and manual dispatches, and publish
+# to PyPI (plus Sigstore-sign and attach assets to the GitHub Release) when a
+# non-prerelease GitHub Release is published.
 
 name: Publish Python to PyPI
 
 on:
   push:
     branches:
-        - main
+      - main
+  release:
+    types: [published]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -15,112 +18,114 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: "3.10.x"
-    - name: Install pypa/build
-      run: >-
-        python3 -m
-        pip install
-        build
-        --user
-    - name: Build a binary wheel and a source tarball
-      run: python3 -m build
-    - name: Store the distribution packages
-      uses: actions/upload-artifact@v4
-      with:
-        name: python-package-distributions
-        path: dist/
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install build and validation tooling
+        run: python3 -m pip install --upgrade build twine
+
+      - name: Build a binary wheel and a source tarball
+        run: python3 -m build
+
+      - name: Validate distribution metadata
+        run: python3 -m twine check --strict dist/*
+
+      - name: Verify package version matches release tag
+        if: github.event_name == 'release' && !github.event.release.prerelease
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python3 - << 'EOF'
+          import glob, os, re
+
+          tag = os.environ["RELEASE_TAG"]
+          expected = tag[1:] if tag.startswith("v") else tag
+          with open("mosartwmpy/_version.py", encoding="utf-8") as f:
+              match = re.search(r"__version__\s*=\s*['\"]([^'\"]+)['\"]", f.read())
+          assert match, "Could not find __version__ in mosartwmpy/_version.py"
+          version = match.group(1)
+          assert version == expected, (
+              f"Release tag {tag!r} does not match mosartwmpy/__version__ {version!r}"
+          )
+          expected_files = sorted([
+              f"mosartwmpy-{version}-py3-none-any.whl",
+              f"mosartwmpy-{version}.tar.gz",
+          ])
+          built_files = sorted(os.path.basename(p) for p in glob.glob("dist/*"))
+          assert built_files == expected_files, (
+              f"Unexpected dist files {built_files}; expected {expected_files}"
+          )
+          print(f"Verified tag {tag} matches built distributions: {built_files}")
+          EOF
+
+      - name: Store the distribution packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: python-package-distributions
+          path: dist/
 
   publish-to-pypi:
-    name: >-
-      Publish Python distribution to PyPI
-    if: startsWith(github.ref, 'refs/tags/')  # only publish to PyPI on tag pushes
+    name: Publish Python distribution to PyPI
+    if: github.event_name == 'release' && !github.event.release.prerelease
     needs:
-    - build
+      - build
     runs-on: ubuntu-latest
     environment:
       name: pypi
       url: https://pypi.org/p/mosartwmpy
     permissions:
-      id-token: write  # IMPORTANT: mandatory for trusted publishing
+      id-token: write  # ready for future Trusted Publishing migration
 
     steps:
-    - name: Download all the dists
-      uses: actions/download-artifact@v4
-      with:
-        name: python-package-distributions
-        path: dist/
-    - name: Publish distribution to PyPI
-      uses: pypa/gh-action-pypi-publish@release/v1
+      - name: Download all the dists
+        uses: actions/download-artifact@v8
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Publish distribution to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          user: __token__
+          password: ${{ secrets.PYPI_TOKEN }}
+          attestations: false
 
   github-release:
-    name: >-
-      Sign the Python distribution with Sigstore
-      and upload them to GitHub Release
+    name: Sign distributions with Sigstore and attach to GitHub Release
+    if: github.event_name == 'release' && !github.event.release.prerelease
     needs:
-    - publish-to-pypi
+      - publish-to-pypi
     runs-on: ubuntu-latest
-
     permissions:
-      contents: write  # IMPORTANT: mandatory for making GitHub Releases
-      id-token: write  # IMPORTANT: mandatory for sigstore
+      contents: write  # mandatory for attaching assets to GitHub Releases
+      id-token: write  # mandatory for Sigstore keyless signing
 
     steps:
-    - name: Download all the dists
-      uses: actions/download-artifact@v4
-      with:
-        name: python-package-distributions
-        path: dist/
-    - name: Sign the dists with Sigstore
-      uses: sigstore/gh-action-sigstore-python@v2.1.1
-      with:
-        inputs: >-
-          ./dist/*.tar.gz
-          ./dist/*.whl
-    - name: Create GitHub Release
-      env:
-        GITHUB_TOKEN: ${{ github.token }}
-      run: >-
-        gh release create
-        '${{ github.ref_name }}'
-        --repo '${{ github.repository }}'
-        --notes ""
-    - name: Upload artifact signatures to GitHub Release
-      env:
-        GITHUB_TOKEN: ${{ github.token }}
-      # Upload to GitHub Release using the `gh` CLI.
-      # `dist/` contains the built packages, and the
-      # sigstore-produced signatures and certificates.
-      run: >-
-        gh release upload
-        '${{ github.ref_name }}' dist/**
-        --repo '${{ github.repository }}'
+      - name: Download all the dists
+        uses: actions/download-artifact@v8
+        with:
+          name: python-package-distributions
+          path: dist/
 
-  publish-to-testpypi:
-    name: Publish to TestPyPI
-    if: startsWith(github.ref, 'refs/tags/')  # only publish to test.PyPI on tag pushes
-    needs:
-    - build
-    runs-on: ubuntu-latest
+      - name: Sign dists with Sigstore and attach signing bundles to GitHub Release
+        uses: sigstore/gh-action-sigstore-python@v3.5.0
+        with:
+          inputs: >-
+            ./dist/*.tar.gz
+            ./dist/*.whl
 
-    environment:
-      name: testpypi
-      url: https://test.pypi.org/p/mosartwmpy
-
-    permissions:
-      id-token: write  # IMPORTANT: mandatory for trusted publishing
-
-    steps:
-    - name: Download all the dists
-      uses: actions/download-artifact@v4
-      with:
-        name: python-package-distributions
-        path: dist/
-    - name: Publish distribution to TestPyPI
-      uses: pypa/gh-action-pypi-publish@release/v1
-      with:
-        repository-url: https://test.pypi.org/legacy/
-        verbose: true
+      - name: Upload built distributions to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: >-
+          gh release upload
+          "$RELEASE_TAG"
+          dist/*.tar.gz
+          dist/*.whl
+          --clobber
+          --repo '${{ github.repository }}'

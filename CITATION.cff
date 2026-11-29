@@ -36,10 +36,10 @@ authors:
   orcid: "https://orcid.org/0000-0002-3175-9277"
 title: "mosartwmpy"
 version: 1.0.0
-date-released: "2026-11-08"
+date-released: "2026-11-29"
 url: "https://github.com/IMMM-SFA/mosartwmpy"
 identifiers:
   - description: "mosartwmpy: A Python implementation of the MOSART-WM coupled hydrologic routing and water management model"
     type: doi
     value: "10.21105/joss.03221"
-    date-released: "2021-06-24" 
+    date-released: "2021-06-24"
