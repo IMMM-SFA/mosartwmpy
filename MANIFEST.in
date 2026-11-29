@@ -1,4 +1,11 @@
 graft mosartwmpy/tests
 include mosartwmpy/*.yaml
 global-exclude *.py[cod]
-prune input output validation paper docs dask-worker-space **/.mypy_cache .github
+prune input
+prune output
+prune validation
+prune paper
+prune docs
+prune dask-worker-space
+prune .github
+global-exclude .mypy_cache

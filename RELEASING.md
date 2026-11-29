@@ -90,29 +90,25 @@ suffix if you need another round.
 
 ## Publishing to PyPI
 
-> **Known issue (fix before the next tagged release):** `publish-to-pypi.yml`
-> triggers only on `push` to `main`, but its publish jobs are gated on
-> `startsWith(github.ref, 'refs/tags/')`. Those conditions never both hold, so a
-> tag push currently publishes nothing. Add a tag trigger, e.g.:
->
-> ```yaml
-> on:
->   push:
->     branches: [main]
->     tags: ['v*']
-> ```
->
-> Publishing also requires trusted publishing (OIDC) to be configured for
-> `IMMM-SFA/mosartwmpy` on both PyPI and TestPyPI (a project-owner action), or the
-> publish step will fail.
+`.github/workflows/publish-to-pypi.yml` runs a build-and-check job on every push to
+`main` (and on manual dispatch), and publishes to PyPI when a non-prerelease GitHub
+Release is published. Pre-releases (such as `v1.0.0-rc1`) do not trigger PyPI uploads.
 
-Once the workflow trigger is fixed and trusted publishing is configured, publish
-by pushing a version tag to `main`:
+The workflow authenticates to PyPI using a `PYPI_TOKEN` secret stored in the repository's
+`pypi` GitHub Actions environment (with username `__token__`). Once a PyPI project owner
+configures Trusted Publishing (OIDC) for `IMMM-SFA/mosartwmpy`, the `password` and
+`attestations: false` inputs can be removed to switch to secretless OIDC publishing.
+
+To publish a release after merging the version bump and date updates to `main`:
 
 ```bash
-git tag v<version>
-git push origin v<version>
+gh release create v<version> \
+  --target main \
+  --title "v<version>" \
+  --notes-file <release-notes.md>
 ```
 
-CI then builds, publishes to PyPI and TestPyPI via trusted publishing,
-Sigstore-signs the artifacts, and creates a GitHub Release.
+Publishing the GitHub Release triggers CI to build the wheel and source tarball, run
+`twine check --strict`, verify that `mosartwmpy/_version.py` matches the tag, publish to
+PyPI, Sigstore-sign the distributions, and attach the `.whl`, `.tar.gz`, and Sigstore
+bundles to the GitHub Release.
