@@ -32,10 +32,10 @@
   - [x] Implement `mosartwmpy/heat/feedback.py` (forced evaporative storage deduction from reservoir/channel + `_update_channel_geometry` sync)
   - [x] Implement `mosartwmpy/heat/model.py` (`HeatModel` orchestrator) & wire clean hooks into `mosartwmpy/model.py`
   - [x] Add `test_heat_two_way_coupling.py` (restart round-trip, NetCDF output, exact mass conservation)
-- [ ] **M5 — Optional `[thermal]` Neural-Operator Backend (`GeoThermalOperator` & `RiverThermalGNO`)**
-  - [ ] Export compact pretrained `geothermal_conus_27k.pt`, `river_gno_illinois.pt`, and `conus_pond_geometries_8x8.npz` from `thermal`
-  - [ ] Implement `mosartwmpy/heat/ml_operators.py` (lazy optional import, `8×8` sub-grid plume inference & Illinois GNO edge residuals)
-  - [ ] Add `test_heat_ml_operators.py`
+- [x] **M5 — Optional `[thermal]` Neural-Operator Backend (`GeoThermalOperator` & `RiverThermalGNO`)**
+  - [x] Export compact pretrained `geothermal_conus_27k.pt`, `river_gno_illinois.pt`, and `conus_pond_geometries_8x8.npz` from `thermal`
+  - [x] Implement `mosartwmpy/heat/ml_operators.py` (lazy optional import, `8×8` sub-grid plume inference & Illinois GNO edge residuals)
+  - [x] Add `test_heat_ml_operators.py`
 - [ ] **M6 — Comprehensive "With vs. Without Thermal" A/B/C/D Test Suite & Wall-Time Parity Gate**
   - [ ] Add `mosartwmpy/tests/test_heat_with_without.py` (Baseline vs. One-Way vs. Two-Way vs. `GeoThermalOperator` across Illinois & CONUS)
   - [ ] Verify baseline `heat.enabled: false` wall-time parity within `±5%` and log thermal overhead
@@ -70,4 +70,5 @@
 - **2026-12-03 (`M1`, `66ef59a`):** Implemented `mosartwmpy/heat/thermodynamics.py` (Numba Edinger, Rankine, Ryan–Harleman, forced evaporation), expanded `heat:` defaults in `config_defaults.yaml`, added conditional heat `State` allocation and dynamic BMI I/O hooks in `model.py`/`input_output_variables.py`. Verified `23/23` tests pass under `NUMBA_BOUNDSCHECK=1` with 6-decimal parity against `thermal.thermodynamics` and exact `v1.0.0` baseline parity.
 - **2026-12-03 (`M2`, `9f904f7`):** Bundled audited CONUS cooling-pond catalog (`94` complexes / `99` plants) & 2018–2025 JJA p95 heatwave meteorology with SHA-256 provenance under `mosartwmpy/heat/data/`, implemented `fleet.py` (many-to-one cell aggregation & mainstem snapping) and `forcing.py` (`constant`, `complex_table`, `netcdf`, BMI push + climate perturbations). Verified `test_heat_fleet_and_forcing.py` (`2/2` passed).
 - **2026-12-03 (`M3`, `e90a333`):** Implemented `mosartwmpy/heat/pond.py` (transient nonlinear Ryan–Harleman + Rankine cooling-pond kernel) and `mosartwmpy/heat/river.py` (Kahn topological DAG + Numba advection/Edinger cooling/GRanD reservoir buffering). Verified `test_heat_pond_and_river.py` (`3/3` passed under `NUMBA_BOUNDSCHECK=1`).
-- **2026-12-03 (`M4`):** Implemented `mosartwmpy/heat/feedback.py` (exact two-way reservoir/channel forced evaporation deduction + `_update_channel_geometry` sync) and `mosartwmpy/heat/model.py` (`HeatModel` wired into `Model.initialize/update/finalize`). Verified `test_heat_two_way_coupling.py` and `test_heat_disabled_parity.py` (`4/4` passed under `NUMBA_BOUNDSCHECK=1`, including NetCDF thermal outputs, per-complex CSV export, and restart continuity).
+- **2026-12-03 (`M4`, `93c375b`):** Implemented `mosartwmpy/heat/feedback.py` (exact two-way reservoir/channel forced evaporation deduction + `_update_channel_geometry` sync) and `mosartwmpy/heat/model.py` (`HeatModel` wired into `Model.initialize/update/finalize`). Verified `test_heat_two_way_coupling.py` and `test_heat_disabled_parity.py` (`4/4` passed under `NUMBA_BOUNDSCHECK=1`, including NetCDF thermal outputs, per-complex CSV export, and restart continuity).
+- **2026-12-03 (`M5`):** Exported compact (~406 KB total) SHA-256-verified neural-operator checkpoints from `thermal`: `geothermal_conus_27k.pt` (`27,704` params, `1.79 °C` @ 64×64 → `1.81 °C` @ 8×8 holdout), `conus_pond_geometries_8x8.npz`, `river_gno_illinois.pt` (`0.56 / 0.56 / 0.70 °C` RMSE, $R^2=0.995\text{–}0.997$), and `illinois_usgs_validation_2024.csv`. Implemented lazy-imported `mosartwmpy/heat/ml_operators.py` and verified `test_heat_ml_operators.py` (`1/1` passed in 11.95s).
