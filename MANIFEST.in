@@ -1,4 +1,5 @@
 graft mosartwmpy/tests
+graft mosartwmpy/heat/data
 include mosartwmpy/*.yaml
 global-exclude *.py[cod]
 prune input

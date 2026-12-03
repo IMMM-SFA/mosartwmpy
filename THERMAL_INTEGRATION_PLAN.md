@@ -19,11 +19,11 @@
   - [x] Expand `heat:` configuration defaults in `mosartwmpy/config_defaults.yaml` (`enabled: false`)
   - [x] Add conditional heat arrays in `mosartwmpy/state/state.py` & dynamic BMI variables in `input_output_variables.py` / `model.py`
   - [x] Add `test_heat_disabled_parity.py` & `test_heat_thermodynamics.py` (cross-checked against `thermal.thermodynamics` to `< 1e-5`)
-- [ ] **M2 — Audited CONUS Fleet Registry, Many-to-One Grid Snapping & Forcing Loaders**
-  - [ ] Bundle audited CONUS 94-complex / 99-plant catalog with SHA-256 provenance under `mosartwmpy/heat/data/`
-  - [ ] Implement `mosartwmpy/heat/fleet.py` (many-to-one MOSART cell snapping, mainstem river coupling, subdomain filtering)
-  - [ ] Implement `mosartwmpy/heat/forcing.py` (`netcdf`, `complex_table`, `constant`, and BMI push modes + climate perturbation knobs)
-  - [ ] Add `test_heat_fleet_and_forcing.py`
+- [x] **M2 — Audited CONUS Fleet Registry, Many-to-One Grid Snapping & Forcing Loaders**
+  - [x] Bundle audited CONUS 94-complex / 99-plant catalog with SHA-256 provenance under `mosartwmpy/heat/data/`
+  - [x] Implement `mosartwmpy/heat/fleet.py` (many-to-one MOSART cell snapping, mainstem river coupling, subdomain filtering)
+  - [x] Implement `mosartwmpy/heat/forcing.py` (`netcdf`, `complex_table`, `constant`, and BMI push modes + climate perturbation knobs)
+  - [x] Add `test_heat_fleet_and_forcing.py`
 - [ ] **M3 — Transient Cooling-Pond Physics & Topological 1D River-Network Heat Router**
   - [ ] Implement `mosartwmpy/heat/pond.py` (transient nonlinear Ryan–Harleman + Rankine coupling with drought flushing & scarcity response)
   - [ ] Implement `mosartwmpy/heat/river.py` (Kahn DAG topological sort + Numba advection, Edinger surface cooling, GRanD reservoir thermal buffering, plant heat injection)
@@ -67,4 +67,5 @@
 ## Live Progress & Commit Log
 
 - **2026-12-03 (`M0`, `53cc435`):** Created `feat/thermal-integration` off `main` (`92187c6`), built Python `3.11.7` `.venv` (`mosartwmpy==1.0.0`, `thermal==0.1.0`, `torch==2.15.0`, `numba==0.68.1`), verified baseline `pytest` passes (`120 passed`), added optional `[thermal]` extra in `setup.py` and physical heat constants in `mosartwmpy/config/parameters.py`.
-- **2026-12-03 (`M1`):** Implemented `mosartwmpy/heat/thermodynamics.py` (Numba Edinger, Rankine, Ryan–Harleman, forced evaporation), expanded `heat:` defaults in `config_defaults.yaml`, added conditional heat `State` allocation and dynamic BMI I/O hooks in `model.py`/`input_output_variables.py`. Verified `23/23` tests pass under `NUMBA_BOUNDSCHECK=1` with 6-decimal parity against `thermal.thermodynamics` and exact `v1.0.0` baseline parity.
+- **2026-12-03 (`M1`, `66ef59a`):** Implemented `mosartwmpy/heat/thermodynamics.py` (Numba Edinger, Rankine, Ryan–Harleman, forced evaporation), expanded `heat:` defaults in `config_defaults.yaml`, added conditional heat `State` allocation and dynamic BMI I/O hooks in `model.py`/`input_output_variables.py`. Verified `23/23` tests pass under `NUMBA_BOUNDSCHECK=1` with 6-decimal parity against `thermal.thermodynamics` and exact `v1.0.0` baseline parity.
+- **2026-12-03 (`M2`):** Bundled audited CONUS cooling-pond catalog (`94` complexes / `99` plants) & 2018–2025 JJA p95 heatwave meteorology with SHA-256 provenance under `mosartwmpy/heat/data/`, implemented `fleet.py` (many-to-one cell aggregation & mainstem snapping) and `forcing.py` (`constant`, `complex_table`, `netcdf`, BMI push + climate perturbations). Verified `test_heat_fleet_and_forcing.py` (`2/2` passed).
