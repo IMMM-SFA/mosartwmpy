@@ -246,18 +246,24 @@ def step_cooling_ponds_numba(
         # Effective river flushing & drought water-scarcity availability
         eff_rated = rated_mw[k] * max(capacity_factors[k], 0.0)
         avail_frac = 1.0
+        flush_eff = river_flush_fraction[k]
 
         if is_once_through[k] == 1:
-            q_des_flush = max(design_withdraw_m3s[k], 3.0)
-            if is_coastal_or_outlet or has_active_res:
-                q_flush_eff = q_des_flush
-            else:
-                # Inland river-flushed OC pond loses dilution as streamflow falls
-                q_flush_eff = min(q_des_flush, max(0.75 * q_riv, 0.5))
-                if water_scarcity_curtailment and q_des_flush > 0.0:
-                    min_flow = 0.15 * q_des_flush
-                    if q_riv < min_flow:
-                        avail_frac = min(max(q_riv / max(min_flow, 0.1), 0.25), 1.0)
+            # EIA-923 mean_withdraw_gpm is condenser circulation drawn from the cooling lake;
+            # river streamflow modulates net throughflow flushing and makeup availability.
+            q_des_circ = max(design_withdraw_m3s[k], 3.0)
+            q_flush_eff = q_des_circ
+            if (not is_coastal_or_outlet) and (not has_active_res):
+                # When river is active/spun-up, low streamflow reduces flushing effectiveness
+                q_flush_ref = max(0.35 * q_des_circ * max(river_flush_fraction[k], 0.1), 1.0)
+                if q_riv > 0.1:
+                    flush_scale = min(max(q_riv / q_flush_ref, 0.35), 1.0)
+                    flush_eff = river_flush_fraction[k] * flush_scale
+                # Net consumptive makeup requirement (~3% of circulating flow) on active river reaches
+                if water_scarcity_curtailment and q_riv > 0.05:
+                    min_makeup = max(0.03 * q_des_circ, 0.25)
+                    if q_riv < min_makeup:
+                        avail_frac = min(max(q_riv / min_makeup, 0.70), 1.0)
             q_blowdown_eff = min(design_discharge_m3s[k], q_flush_eff)
         else:
             q_flush_eff = 0.0
@@ -267,11 +273,12 @@ def step_cooling_ponds_numba(
                 and (not is_coastal_or_outlet)
                 and (not has_active_res)
                 and is_primary_tower[k] == 0
+                and q_riv > 0.05
             ):
-                # Closed ponds carry 2-4 week storage buffer; only curtail under extreme dry-up
-                min_makeup = 0.25 * max(eff_rated * 0.0005, 0.05)
+                # Closed ponds carry multi-week storage buffer; only curtail under extreme dry-up
+                min_makeup = 0.15 * max(eff_rated * 0.0004, 0.10)
                 if q_riv < min_makeup:
-                    avail_frac = min(max(q_riv / max(min_makeup, 0.02), 0.50), 1.0)
+                    avail_frac = min(max(q_riv / max(min_makeup, 0.05), 0.80), 1.0)
 
         avail_rated = eff_rated * avail_frac
         scarcity_derate = eff_rated - avail_rated
@@ -284,7 +291,7 @@ def step_cooling_ponds_numba(
         elif is_once_through[k] == 1:
             t_cool_end = max(t_pond_bulk[k] - pond_intake_offset_c, min(teq, t_riv))
             # River-flushed OC intake blends cool pond end with incoming river water
-            w_riv = 0.5 * min(max(river_flush_fraction[k], 0.0), 1.0)
+            w_riv = 0.5 * min(max(flush_eff, 0.0), 1.0)
             t_in = (1.0 - w_riv) * t_cool_end + w_riv * t_riv
         else:
             t_in = max(t_pond_bulk[k] - pond_intake_offset_c, teq)
@@ -317,8 +324,7 @@ def step_cooling_ponds_numba(
         # Exact First-Law partitioning of rejected waste heat: q_river + q_pond + q_tower == q_rej
         riv_frac = river_blowdown_heat_fraction[k]
         if is_once_through[k] == 1 and (not is_coastal_or_outlet):
-            # Reduced flushing shifts heat load back onto the pond surface
-            flush_ratio = min(max(q_flush_eff / max(design_withdraw_m3s[k], 3.0), 0.1), 1.0)
+            flush_ratio = min(max(flush_eff / max(river_flush_fraction[k], 0.05), 0.35), 1.0)
             riv_frac = riv_frac * flush_ratio
         q_riv_mwth = q_rej * riv_frac
         q_non_riv = q_rej - q_riv_mwth
@@ -348,7 +354,7 @@ def step_cooling_ponds_numba(
                 g_tot = ks_eff * area + c_fl
                 ntu = (ks_eff * area) / c_fl
                 plug_frac = (1.0 - math.exp(-ntu)) / max(ntu, 1.0e-4)
-                dt_b = (q_pond_w / g_tot) * plug_frac * (1.0 - 0.85 * river_flush_fraction[k])
+                dt_b = (q_pond_w / g_tot) * plug_frac * (1.0 - 0.85 * flush_eff)
                 dt_b = min(max(dt_b, 0.0), 18.0)
                 t_base = (ks_eff * area * teq + c_fl * t_riv) / g_tot
                 t_inf = min(max(t_base + dt_b, 0.5), 46.0)

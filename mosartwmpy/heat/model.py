@@ -251,7 +251,7 @@ class HeatModel:
                 dt_sec,
                 self.pond_intake_offset_c,
                 self.fixed_thermal_input,
-                self.water_scarcity_curtailment,
+                self.two_way_coupling and self.water_scarcity_curtailment,
                 gr.land_mask,
                 gr.channel_length,
                 st.flow,
