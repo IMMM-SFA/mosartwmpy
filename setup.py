@@ -87,6 +87,10 @@ setup(
             "sphinx-rtd-theme>=1.0.0",
             "twine>=3.4.2",
             "pre-commit",
-        ]
+        ],
+        "thermal": [
+            "torch>=2.1",
+            "thermal",
+        ],
     },
 )

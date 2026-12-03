@@ -1,0 +1,69 @@
+# `mosartwmpy` × `thermal` Integration Plan & Progress Monitor
+
+> **Branch:** `feat/thermal-integration` (branched from `main` / `v1.0.0` at `92187c6`)  
+> **Source Thermal Stack:** `~/repos/github/thermal` (`feat/thermal-redesign-feasibility`, 99 CONUS plants / 94 cooling-pond complexes / 104.6 GW, `GeoThermalOperator` 27.7k params, `RiverThermalGNO` 83 km Illinois cascade)  
+> **Objective:** Couple the U.S. thermoelectric cooling-pond, Rankine condenser, and river-network thermal models into `mosartwmpy` with configurable two-way hydrology–thermal feedback, zero baseline regression (`heat.enabled: false`), layered packaging (NumPy/Numba core + optional `[thermal]` neural-operator backend), paired with-vs-without automated tests, and a reproducible 4-act storyline visualization suite.
+
+---
+
+## Executive Milestone Checklist
+
+- [x] **M0 — Branch, Environment, Packaging & Living Plan Tracker**
+  - [x] Create `feat/thermal-integration` off `main` (`v1.0.0`)
+  - [x] Build Python `3.11.7` `.venv` with `mosartwmpy`, `thermal`, `torch`, `pytest`, `ruff`, `black`
+  - [x] Verify baseline test suite passes (`120 passed`)
+  - [x] Add optional `extras_require["thermal"]` in `setup.py` & heat constants in `mosartwmpy/config/parameters.py`
+  - [x] Initialize living `THERMAL_INTEGRATION_PLAN.md`
+- [ ] **M1 — Numba Thermodynamics Core, Config Schema, Conditional State & Dynamic BMI**
+  - [ ] Implement `mosartwmpy/heat/thermodynamics.py` (Stull wet-bulb, Magnus–Tetens, Brady wind, Edinger $K_s$/$T_e$, Rankine condenser + clean `40 °C` trip, forced latent evaporation)
+  - [ ] Expand `heat:` configuration defaults in `mosartwmpy/config_defaults.yaml` (`enabled: false`)
+  - [ ] Add conditional heat arrays in `mosartwmpy/state/state.py` & dynamic BMI variables in `input_output_variables.py` / `model.py`
+  - [ ] Add `test_heat_disabled_parity.py` & `test_heat_thermodynamics.py` (cross-checked against `thermal.thermodynamics` to `< 1e-5`)
+- [ ] **M2 — Audited CONUS Fleet Registry, Many-to-One Grid Snapping & Forcing Loaders**
+  - [ ] Bundle audited CONUS 94-complex / 99-plant catalog with SHA-256 provenance under `mosartwmpy/heat/data/`
+  - [ ] Implement `mosartwmpy/heat/fleet.py` (many-to-one MOSART cell snapping, mainstem river coupling, subdomain filtering)
+  - [ ] Implement `mosartwmpy/heat/forcing.py` (`netcdf`, `complex_table`, `constant`, and BMI push modes + climate perturbation knobs)
+  - [ ] Add `test_heat_fleet_and_forcing.py`
+- [ ] **M3 — Transient Cooling-Pond Physics & Topological 1D River-Network Heat Router**
+  - [ ] Implement `mosartwmpy/heat/pond.py` (transient nonlinear Ryan–Harleman + Rankine coupling with drought flushing & scarcity response)
+  - [ ] Implement `mosartwmpy/heat/river.py` (Kahn DAG topological sort + Numba advection, Edinger surface cooling, GRanD reservoir thermal buffering, plant heat injection)
+  - [ ] Add `test_heat_pond_and_river.py`
+- [ ] **M4 — Two-Way Hydrologic Feedback & Full `Model` Integration**
+  - [ ] Implement `mosartwmpy/heat/feedback.py` (forced evaporative storage deduction from reservoir/channel + `_update_channel_geometry` sync)
+  - [ ] Implement `mosartwmpy/heat/model.py` (`HeatModel` orchestrator) & wire clean hooks into `mosartwmpy/model.py`
+  - [ ] Add `test_heat_two_way_coupling.py` (restart round-trip, NetCDF output, exact mass conservation)
+- [ ] **M5 — Optional `[thermal]` Neural-Operator Backend (`GeoThermalOperator` & `RiverThermalGNO`)**
+  - [ ] Export compact pretrained `geothermal_conus_27k.pt`, `river_gno_illinois.pt`, and `conus_pond_geometries_8x8.npz` from `thermal`
+  - [ ] Implement `mosartwmpy/heat/ml_operators.py` (lazy optional import, `8×8` sub-grid plume inference & Illinois GNO edge residuals)
+  - [ ] Add `test_heat_ml_operators.py`
+- [ ] **M6 — Comprehensive "With vs. Without Thermal" A/B/C/D Test Suite & Wall-Time Parity Gate**
+  - [ ] Add `mosartwmpy/tests/test_heat_with_without.py` (Baseline vs. One-Way vs. Two-Way vs. `GeoThermalOperator` across Illinois & CONUS)
+  - [ ] Verify baseline `heat.enabled: false` wall-time parity within `±5%` and log thermal overhead
+- [ ] **M7 — Reproducible 4-Act Storyline Visualization Suite & Narrative Report**
+  - [ ] Implement `mosartwmpy/heat/storyline.py` & `scripts/generate_thermal_storyline.py`
+  - [ ] Generate `docs/figures/storyline_01..05_*.png` and publish `docs/THERMAL_STORYLINE.md`
+  - [ ] Add headless smoke test `mosartwmpy/tests/test_heat_storyline.py`
+- [ ] **M8 — Documentation, `NUMBA_BOUNDSCHECK=1`, Lint (`ruff`/`black`) & Final Verification**
+  - [ ] Update `README.md` with heat module documentation & storyline links
+  - [ ] Run full verification: `pytest`, `NUMBA_BOUNDSCHECK=1 pytest`, `./test.sh`, `ruff`, `black --check`
+  - [ ] Visual QA on all 5 storyline figures & final progress log stamp
+
+---
+
+## Invariants & Verification Matrix
+
+| Gate | Target | Status |
+|---|---|---|
+| Baseline `pytest` (untouched `main`) | `120 passed` | **PASS** (`120 passed`, 83.3s) |
+| `heat.enabled: false` bit-parity vs. `regulated_flow_reference.npz` | `rtol=1e-9, atol=0.0` | Pending (`M1`) |
+| `Grid.CACHE_VERSION` & `test_grid_cache.py` compatibility | Unchanged (`v1`) | Pending (`M1`) |
+| Numba thermodynamics parity vs. `thermal.thermodynamics` | `atol < 1e-5` | Pending (`M1`) |
+| Two-way water mass conservation (`ΔV == ∑ E_forced * dt`) | Exact (`rtol < 1e-6`) | Pending (`M4`) |
+| `NUMBA_BOUNDSCHECK=1 pytest` | 100% pass | Pending (`M8`) |
+| `ruff` & `black --line-length=100` clean | 0 issues | Pending (`M8`) |
+
+---
+
+## Live Progress & Commit Log
+
+- **2026-12-03 (`M0`):** Created `feat/thermal-integration` off `main` (`92187c6`), built Python `3.11.7` `.venv` (`mosartwmpy==1.0.0`, `thermal==0.1.0`, `torch==2.15.0`, `numba==0.68.1`), verified baseline `pytest` passes (`120 passed`), added optional `[thermal]` extra in `setup.py` and physical heat constants in `mosartwmpy/config/parameters.py`.

@@ -67,3 +67,25 @@ class Parameters:
 
         # Liquid water tracer index [-]
         self.LIQUID_TRACER = 0
+
+        # Heat transport and thermoelectric cooling physical constants
+        # Density of liquid water [kg/m3]
+        self.water_density_kg_m3 = 998.0
+        # Specific heat capacity of liquid water [J/(kg*K)]
+        self.water_specific_heat_j_kg_k = 4184.0
+        # Latent heat of vaporization of water [J/kg]
+        self.latent_heat_vaporization_j_kg = 2.44e6
+        # Stefan-Boltzmann constant [W/(m2*K4)]
+        self.stefan_boltzmann_w_m2_k4 = 5.670374419e-8
+        # Longwave emissivity of liquid water surface [-]
+        self.water_emissivity = 0.97
+        # Shortwave surface albedo of open water [-]
+        self.water_albedo = 0.06
+        # Pressure unit conversion factors [inHg/kPa] and [mmHg/hPa]
+        self.kpa_to_inhg = 0.29529983
+        self.hpa_to_mmhg = 0.75006168
+        # Bowen constant in Brady/Edinger surface heat exchange [mmHg/degC]
+        self.bowen_mmhg_per_c = 0.47
+        # Physical liquid-water temperature clamps [degC]
+        self.min_river_temp_c = 0.0
+        self.max_river_temp_c = 45.0
