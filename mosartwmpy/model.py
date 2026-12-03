@@ -311,30 +311,43 @@ class Model(Bmi):
     def get_component_name(self) -> str:
         return f'mosartwmpy ({self.git_hash})'
 
+    def _active_inputs(self):
+        if self.config.get('heat.enabled', False):
+            return IO.inputs + IO.heat_inputs
+        return IO.inputs
+
+    def _active_outputs(self):
+        if self.config.get('heat.enabled', False):
+            return IO.outputs + IO.heat_outputs
+        return IO.outputs
+
+    def _active_io(self):
+        return self._active_inputs() + self._active_outputs()
+
     def get_input_item_count(self) -> int:
-        return len(IO.inputs)
+        return len(self._active_inputs())
 
     def get_output_item_count(self) -> int:
-        return len(IO.outputs)
+        return len(self._active_outputs())
 
     def get_input_var_names(self) -> Tuple[str]:
-        return tuple(str(var.standard_name) for var in IO.inputs)
+        return tuple(str(var.standard_name) for var in self._active_inputs())
 
     def get_output_var_names(self) -> Tuple[str]:
-        return tuple(str(var.standard_name) for var in IO.outputs)
+        return tuple(str(var.standard_name) for var in self._active_outputs())
 
     def get_var_grid(self, name: str) -> int:
         # only one grid used in mosart, so it is the 0th grid
         return 0
 
     def get_var_type(self, name: str) -> str:
-        return next((var.variable_type for var in IO.inputs + IO.outputs if var.standard_name == name), None)
+        return next((var.variable_type for var in self._active_io() if var.standard_name == name), None)
 
     def get_var_units(self, name: str) -> str:
-        return next((var.units for var in IO.inputs + IO.outputs if var.standard_name == name), None)
+        return next((var.units for var in self._active_io() if var.standard_name == name), None)
 
     def get_var_itemsize(self, name: str) -> int:
-        return next((var.variable_item_size for var in IO.inputs + IO.outputs if var.standard_name == name), None)
+        return next((var.variable_item_size for var in self._active_io() if var.standard_name == name), None)
 
     def get_var_nbytes(self, name: str) -> int:
         item_size = self.get_var_itemsize(name)
@@ -360,34 +373,34 @@ class Model(Bmi):
         return float(self.config.get('simulation.timestep'))
 
     def get_value(self, name: str, dest: np.ndarray) -> int:
-        var = next((var for var in IO.inputs + IO.outputs if var.standard_name == name), None)
+        var = next((var for var in self._active_io() if var.standard_name == name), None)
         if var is None:
             return 1
         dest[:] = self.unmask(self[var.variable_class][var.variable])
         return 0
 
     def get_value_ptr(self, name: str) -> np.ndarray:
-        var = next((var for var in IO.inputs + IO.outputs if var.standard_name == name), None)
+        var = next((var for var in self._active_io() if var.standard_name == name), None)
         if var is None:
             raise IOError(f'Variable {name} not found in model input/output definition.')
         return self.unmask(self[var.variable_class][var.variable])
 
     def get_value_at_indices(self, name: str, dest: np.ndarray, inds: np.ndarray) -> int:
-        var = next((var for var in IO.inputs + IO.outputs if var.standard_name == name), None)
+        var = next((var for var in self._active_io() if var.standard_name == name), None)
         if var is None:
             return 1
         dest[:] = self.unmask(self[var.variable_class][var.variable])[inds]
         return 0
 
     def set_value(self, name: str, src: np.ndarray) -> int:
-        var = next((var for var in IO.inputs + IO.outputs if var.standard_name == name), None)
+        var = next((var for var in self._active_io() if var.standard_name == name), None)
         if var is None:
             return 1
         self[var.variable_class][var.variable][:] = np.nan_to_num(src[self.mask])
         return 0
 
     def set_value_at_indices(self, name: str, inds: np.ndarray, src: np.ndarray) -> int:
-        var = next((var for var in IO.inputs + IO.outputs if var.standard_name == name), None)
+        var = next((var for var in self._active_io() if var.standard_name == name), None)
         if var is None:
             return 1
         unmasked = self.unmask(self[var.variable_class][var.variable])

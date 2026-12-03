@@ -105,3 +105,105 @@ class IO:
             units='m3'
         ),
     ]
+
+    heat_inputs: List[Variable] = [
+        Variable(
+            standard_name='air_temperature',
+            variable='air_temperature_c',
+            variable_type=FLOAT,
+            variable_item_size=FLOAT64,
+            variable_class=STATE,
+            units='degC',
+        ),
+        Variable(
+            standard_name='relative_humidity',
+            variable='relative_humidity_pct',
+            variable_type=FLOAT,
+            variable_item_size=FLOAT64,
+            variable_class=STATE,
+            units='%',
+        ),
+        Variable(
+            standard_name='wind_speed',
+            variable='wind_speed_ms',
+            variable_type=FLOAT,
+            variable_item_size=FLOAT64,
+            variable_class=STATE,
+            units='m s-1',
+        ),
+        Variable(
+            standard_name='shortwave_radiation',
+            variable='shortwave_radiation_wm2',
+            variable_type=FLOAT,
+            variable_item_size=FLOAT64,
+            variable_class=STATE,
+            units='W m-2',
+        ),
+    ]
+
+    heat_outputs: List[Variable] = [
+        Variable(
+            standard_name='river_water_temperature',
+            variable='channel_water_temperature_c',
+            variable_type=FLOAT,
+            variable_item_size=FLOAT64,
+            variable_class=STATE,
+            units='degC',
+        ),
+        Variable(
+            standard_name='river_equilibrium_temperature',
+            variable='equilibrium_temperature_c',
+            variable_type=FLOAT,
+            variable_item_size=FLOAT64,
+            variable_class=STATE,
+            units='degC',
+        ),
+        Variable(
+            standard_name='cooling_pond_bulk_temperature',
+            variable='pond_bulk_temperature_c',
+            variable_type=FLOAT,
+            variable_item_size=FLOAT64,
+            variable_class=STATE,
+            units='degC',
+        ),
+        Variable(
+            standard_name='cooling_pond_intake_temperature',
+            variable='pond_intake_temperature_c',
+            variable_type=FLOAT,
+            variable_item_size=FLOAT64,
+            variable_class=STATE,
+            units='degC',
+        ),
+        Variable(
+            standard_name='thermoelectric_rejected_heat_flux',
+            variable='thermal_heat_rejected_mwth',
+            variable_type=FLOAT,
+            variable_item_size=FLOAT64,
+            variable_class=STATE,
+            units='MWth',
+        ),
+        Variable(
+            standard_name='thermoelectric_power_derate',
+            variable='thermal_power_derate_mw',
+            variable_type=FLOAT,
+            variable_item_size=FLOAT64,
+            variable_class=STATE,
+            units='MWe',
+        ),
+        Variable(
+            standard_name='thermoelectric_evaporative_water_loss',
+            variable='thermal_evaporative_loss_m3s',
+            variable_type=FLOAT,
+            variable_item_size=FLOAT64,
+            variable_class=STATE,
+            units='m3 s-1',
+        ),
+        Variable(
+            standard_name='thermoelectric_tripped_capacity',
+            variable='thermal_tripped_capacity_mw',
+            variable_type=FLOAT,
+            variable_item_size=FLOAT64,
+            variable_class=STATE,
+            units='MWe',
+        ),
+    ]

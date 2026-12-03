@@ -14,11 +14,11 @@
   - [x] Verify baseline test suite passes (`120 passed`)
   - [x] Add optional `extras_require["thermal"]` in `setup.py` & heat constants in `mosartwmpy/config/parameters.py`
   - [x] Initialize living `THERMAL_INTEGRATION_PLAN.md`
-- [ ] **M1 — Numba Thermodynamics Core, Config Schema, Conditional State & Dynamic BMI**
-  - [ ] Implement `mosartwmpy/heat/thermodynamics.py` (Stull wet-bulb, Magnus–Tetens, Brady wind, Edinger $K_s$/$T_e$, Rankine condenser + clean `40 °C` trip, forced latent evaporation)
-  - [ ] Expand `heat:` configuration defaults in `mosartwmpy/config_defaults.yaml` (`enabled: false`)
-  - [ ] Add conditional heat arrays in `mosartwmpy/state/state.py` & dynamic BMI variables in `input_output_variables.py` / `model.py`
-  - [ ] Add `test_heat_disabled_parity.py` & `test_heat_thermodynamics.py` (cross-checked against `thermal.thermodynamics` to `< 1e-5`)
+- [x] **M1 — Numba Thermodynamics Core, Config Schema, Conditional State & Dynamic BMI**
+  - [x] Implement `mosartwmpy/heat/thermodynamics.py` (Stull wet-bulb, Magnus–Tetens, Brady wind, Edinger $K_s$/$T_e$, Rankine condenser + clean `40 °C` trip, forced latent evaporation)
+  - [x] Expand `heat:` configuration defaults in `mosartwmpy/config_defaults.yaml` (`enabled: false`)
+  - [x] Add conditional heat arrays in `mosartwmpy/state/state.py` & dynamic BMI variables in `input_output_variables.py` / `model.py`
+  - [x] Add `test_heat_disabled_parity.py` & `test_heat_thermodynamics.py` (cross-checked against `thermal.thermodynamics` to `< 1e-5`)
 - [ ] **M2 — Audited CONUS Fleet Registry, Many-to-One Grid Snapping & Forcing Loaders**
   - [ ] Bundle audited CONUS 94-complex / 99-plant catalog with SHA-256 provenance under `mosartwmpy/heat/data/`
   - [ ] Implement `mosartwmpy/heat/fleet.py` (many-to-one MOSART cell snapping, mainstem river coupling, subdomain filtering)
@@ -55,9 +55,9 @@
 | Gate | Target | Status |
 |---|---|---|
 | Baseline `pytest` (untouched `main`) | `120 passed` | **PASS** (`120 passed`, 83.3s) |
-| `heat.enabled: false` bit-parity vs. `regulated_flow_reference.npz` | `rtol=1e-9, atol=0.0` | Pending (`M1`) |
-| `Grid.CACHE_VERSION` & `test_grid_cache.py` compatibility | Unchanged (`v1`) | Pending (`M1`) |
-| Numba thermodynamics parity vs. `thermal.thermodynamics` | `atol < 1e-5` | Pending (`M1`) |
+| `heat.enabled: false` bit-parity vs. `regulated_flow_reference.npz` | `rtol=1e-9, atol=0.0` | **PASS** (`M1`) |
+| `Grid.CACHE_VERSION` & `test_grid_cache.py` compatibility | Unchanged (`v1`) | **PASS** (`M1`) |
+| Numba thermodynamics parity vs. `thermal.thermodynamics` | `atol < 1e-5` | **PASS** (`M1`, 6-decimal parity) |
 | Two-way water mass conservation (`ΔV == ∑ E_forced * dt`) | Exact (`rtol < 1e-6`) | Pending (`M4`) |
 | `NUMBA_BOUNDSCHECK=1 pytest` | 100% pass | Pending (`M8`) |
 | `ruff` & `black --line-length=100` clean | 0 issues | Pending (`M8`) |
@@ -66,4 +66,5 @@
 
 ## Live Progress & Commit Log
 
-- **2026-12-03 (`M0`):** Created `feat/thermal-integration` off `main` (`92187c6`), built Python `3.11.7` `.venv` (`mosartwmpy==1.0.0`, `thermal==0.1.0`, `torch==2.15.0`, `numba==0.68.1`), verified baseline `pytest` passes (`120 passed`), added optional `[thermal]` extra in `setup.py` and physical heat constants in `mosartwmpy/config/parameters.py`.
+- **2026-12-03 (`M0`, `53cc435`):** Created `feat/thermal-integration` off `main` (`92187c6`), built Python `3.11.7` `.venv` (`mosartwmpy==1.0.0`, `thermal==0.1.0`, `torch==2.15.0`, `numba==0.68.1`), verified baseline `pytest` passes (`120 passed`), added optional `[thermal]` extra in `setup.py` and physical heat constants in `mosartwmpy/config/parameters.py`.
+- **2026-12-03 (`M1`):** Implemented `mosartwmpy/heat/thermodynamics.py` (Numba Edinger, Rankine, Ryan–Harleman, forced evaporation), expanded `heat:` defaults in `config_defaults.yaml`, added conditional heat `State` allocation and dynamic BMI I/O hooks in `model.py`/`input_output_variables.py`. Verified `23/23` tests pass under `NUMBA_BOUNDSCHECK=1` with 6-decimal parity against `thermal.thermodynamics` and exact `v1.0.0` baseline parity.
