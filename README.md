@@ -291,6 +291,43 @@ plot_variable(
 ```
 ![River network with tiles](https://github.com/IMMM-SFA/mosartwmpy/raw/main/docs/_static/river_with_tiles_1981_05.png)
 
+## heat & thermoelectric cooling
+
+`mosartwmpy.heat` optionally couples U.S. thermoelectric cooling-pond physics, Rankine condenser backpressure & safety-trip modeling, 1D river-network heat transport, and two-way forced evaporative water feedback into `mosartwmpy`:
+
+- **Zero baseline regression:** `heat.enabled` defaults to `false`, preserving bit-identical hydrology and runtime parity with `mosartwmpy v1.0.0`.
+- **Layered architecture:** The core NumPy/Numba thermodynamics, cooling-pond, river-routing, and two-way evaporative feedback kernels require **no additional core dependencies**. Installing the optional `[thermal]` extra (`pip install -e ".[thermal]"`) activates pretrained neural-operator sub-grid cooling-pond plumes (`GeoThermalOperator`, 27.7k params at `8×8` MOSART scale) and the Upper Illinois `RiverThermalGNO` residual operator.
+- **Bundled CONUS fleet:** Includes the audited 94-complex / 99-plant CONUS cooling-pond catalog (`84` active complexes, `97.8 GW`) and JJA heatwave forcing climatology under `mosartwmpy/heat/data/`.
+- **Dynamic BMI coupling:** Enabling `heat.enabled: true` exposes 4 meteorological BMI inputs (`air_temperature_c`, `dew_point_temperature_c`, `wind_speed_ms`, `solar_radiation_wm2`) and 8 thermal/power BMI outputs (`channel_water_temperature_c`, `equilibrium_temperature_c`, `pond_intake_temperature_c`, `thermal_power_derate_mw`, `thermal_delivered_mw`, `thermal_evaporative_loss_m3s`, `thermal_water_deficit_m3s`, `thermal_trip_flag`).
+
+Minimal configuration to enable two-way coupled thermal physics:
+
+> `config.yaml`
+> ```yaml
+> heat:
+>   enabled: true
+>   two_way_coupling: true
+>   forcing:
+>     mode: complex_table
+>     air_temp_delta_c: 4.0
+>     wind_speed_scale: 0.85
+>   ponds:
+>     enabled: true
+>     backend: numba  # or geothermal_ml with `pip install .[thermal]`
+>   river:
+>     enabled: true
+>     backend: numba  # or gno_illinois with `pip install .[thermal]`
+> ```
+
+To reproduce the 4-act **With vs. Without Thermal** storyline figures and narrative report:
+
+```shell
+MPLBACKEND=Agg python scripts/generate_thermal_storyline.py \
+  --output-dir docs/figures --report-path docs/THERMAL_STORYLINE.md
+```
+
+See [THERMAL_INTEGRATION_PLAN.md](THERMAL_INTEGRATION_PLAN.md) for the milestone tracker & verification matrix, and [docs/THERMAL_STORYLINE.md](docs/THERMAL_STORYLINE.md) for the full visual storyline report.
+
 ## model coupling
 
 A common use case for `mosartwmpy` is to run coupled with output from the Community Land Model (CLM). To see an example of how to drive `mosartwmpy` with runoff from a coupled model, check out the [Jupyter notebook tutorial](https://github.com/IMMM-SFA/mosartwmpy/blob/main/notebooks/tutorial.ipynb)!
