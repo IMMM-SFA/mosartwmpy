@@ -28,10 +28,10 @@
   - [x] Implement `mosartwmpy/heat/pond.py` (transient nonlinear Ryan–Harleman + Rankine coupling with drought flushing & scarcity response)
   - [x] Implement `mosartwmpy/heat/river.py` (Kahn DAG topological sort + Numba advection, Edinger surface cooling, GRanD reservoir thermal buffering, plant heat injection)
   - [x] Add `test_heat_pond_and_river.py`
-- [ ] **M4 — Two-Way Hydrologic Feedback & Full `Model` Integration**
-  - [ ] Implement `mosartwmpy/heat/feedback.py` (forced evaporative storage deduction from reservoir/channel + `_update_channel_geometry` sync)
-  - [ ] Implement `mosartwmpy/heat/model.py` (`HeatModel` orchestrator) & wire clean hooks into `mosartwmpy/model.py`
-  - [ ] Add `test_heat_two_way_coupling.py` (restart round-trip, NetCDF output, exact mass conservation)
+- [x] **M4 — Two-Way Hydrologic Feedback & Full `Model` Integration**
+  - [x] Implement `mosartwmpy/heat/feedback.py` (forced evaporative storage deduction from reservoir/channel + `_update_channel_geometry` sync)
+  - [x] Implement `mosartwmpy/heat/model.py` (`HeatModel` orchestrator) & wire clean hooks into `mosartwmpy/model.py`
+  - [x] Add `test_heat_two_way_coupling.py` (restart round-trip, NetCDF output, exact mass conservation)
 - [ ] **M5 — Optional `[thermal]` Neural-Operator Backend (`GeoThermalOperator` & `RiverThermalGNO`)**
   - [ ] Export compact pretrained `geothermal_conus_27k.pt`, `river_gno_illinois.pt`, and `conus_pond_geometries_8x8.npz` from `thermal`
   - [ ] Implement `mosartwmpy/heat/ml_operators.py` (lazy optional import, `8×8` sub-grid plume inference & Illinois GNO edge residuals)
@@ -58,7 +58,7 @@
 | `heat.enabled: false` bit-parity vs. `regulated_flow_reference.npz` | `rtol=1e-9, atol=0.0` | **PASS** (`M1`) |
 | `Grid.CACHE_VERSION` & `test_grid_cache.py` compatibility | Unchanged (`v1`) | **PASS** (`M1`) |
 | Numba thermodynamics parity vs. `thermal.thermodynamics` | `atol < 1e-5` | **PASS** (`M1`, 6-decimal parity) |
-| Two-way water mass conservation (`ΔV == ∑ E_forced * dt`) | Exact (`rtol < 1e-6`) | Pending (`M4`) |
+| Two-way water mass conservation (`ΔV == ∑ E_forced * dt`) | Exact (`rtol < 1e-6`) | **PASS** (`M4`, `rtol=1e-12`) |
 | `NUMBA_BOUNDSCHECK=1 pytest` | 100% pass | Pending (`M8`) |
 | `ruff` & `black --line-length=100` clean | 0 issues | Pending (`M8`) |
 
@@ -69,4 +69,5 @@
 - **2026-12-03 (`M0`, `53cc435`):** Created `feat/thermal-integration` off `main` (`92187c6`), built Python `3.11.7` `.venv` (`mosartwmpy==1.0.0`, `thermal==0.1.0`, `torch==2.15.0`, `numba==0.68.1`), verified baseline `pytest` passes (`120 passed`), added optional `[thermal]` extra in `setup.py` and physical heat constants in `mosartwmpy/config/parameters.py`.
 - **2026-12-03 (`M1`, `66ef59a`):** Implemented `mosartwmpy/heat/thermodynamics.py` (Numba Edinger, Rankine, Ryan–Harleman, forced evaporation), expanded `heat:` defaults in `config_defaults.yaml`, added conditional heat `State` allocation and dynamic BMI I/O hooks in `model.py`/`input_output_variables.py`. Verified `23/23` tests pass under `NUMBA_BOUNDSCHECK=1` with 6-decimal parity against `thermal.thermodynamics` and exact `v1.0.0` baseline parity.
 - **2026-12-03 (`M2`, `9f904f7`):** Bundled audited CONUS cooling-pond catalog (`94` complexes / `99` plants) & 2018–2025 JJA p95 heatwave meteorology with SHA-256 provenance under `mosartwmpy/heat/data/`, implemented `fleet.py` (many-to-one cell aggregation & mainstem snapping) and `forcing.py` (`constant`, `complex_table`, `netcdf`, BMI push + climate perturbations). Verified `test_heat_fleet_and_forcing.py` (`2/2` passed).
-- **2026-12-03 (`M3`):** Implemented `mosartwmpy/heat/pond.py` (transient nonlinear Ryan–Harleman + Rankine cooling-pond kernel) and `mosartwmpy/heat/river.py` (Kahn topological DAG + Numba advection/Edinger cooling/GRanD reservoir buffering). Verified `test_heat_pond_and_river.py` (`3/3` passed under `NUMBA_BOUNDSCHECK=1`).
+- **2026-12-03 (`M3`, `e90a333`):** Implemented `mosartwmpy/heat/pond.py` (transient nonlinear Ryan–Harleman + Rankine cooling-pond kernel) and `mosartwmpy/heat/river.py` (Kahn topological DAG + Numba advection/Edinger cooling/GRanD reservoir buffering). Verified `test_heat_pond_and_river.py` (`3/3` passed under `NUMBA_BOUNDSCHECK=1`).
+- **2026-12-03 (`M4`):** Implemented `mosartwmpy/heat/feedback.py` (exact two-way reservoir/channel forced evaporation deduction + `_update_channel_geometry` sync) and `mosartwmpy/heat/model.py` (`HeatModel` wired into `Model.initialize/update/finalize`). Verified `test_heat_two_way_coupling.py` and `test_heat_disabled_parity.py` (`4/4` passed under `NUMBA_BOUNDSCHECK=1`, including NetCDF thermal outputs, per-complex CSV export, and restart continuity).
