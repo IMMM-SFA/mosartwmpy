@@ -39,10 +39,10 @@
 - [x] **M6 — Comprehensive "With vs. Without Thermal" A/B/C/D Test Suite & Wall-Time Parity Gate**
   - [x] Add `mosartwmpy/tests/test_heat_with_without.py` (Baseline vs. One-Way vs. Two-Way vs. `GeoThermalOperator` across Illinois & CONUS)
   - [x] Verify baseline `heat.enabled: false` wall-time parity within `±5%` and log thermal overhead
-- [ ] **M7 — Reproducible 4-Act Storyline Visualization Suite & Narrative Report**
-  - [ ] Implement `mosartwmpy/heat/storyline.py` & `scripts/generate_thermal_storyline.py`
-  - [ ] Generate `docs/figures/storyline_01..05_*.png` and publish `docs/THERMAL_STORYLINE.md`
-  - [ ] Add headless smoke test `mosartwmpy/tests/test_heat_storyline.py`
+- [x] **M7 — Reproducible 4-Act Storyline Visualization Suite & Narrative Report**
+  - [x] Implement `mosartwmpy/heat/storyline.py` & `scripts/generate_thermal_storyline.py`
+  - [x] Generate `docs/figures/storyline_01..05_*.png` and publish `docs/THERMAL_STORYLINE.md`
+  - [x] Add headless smoke test `mosartwmpy/tests/test_heat_storyline.py`
 - [ ] **M8 — Documentation, `NUMBA_BOUNDSCHECK=1`, Lint (`ruff`/`black`) & Final Verification**
   - [ ] Update `README.md` with heat module documentation & storyline links
   - [ ] Run full verification: `pytest`, `NUMBA_BOUNDSCHECK=1 pytest`, `./test.sh`, `ruff`, `black --check`
@@ -72,4 +72,5 @@
 - **2026-12-03 (`M3`, `e90a333`):** Implemented `mosartwmpy/heat/pond.py` (transient nonlinear Ryan–Harleman + Rankine cooling-pond kernel) and `mosartwmpy/heat/river.py` (Kahn topological DAG + Numba advection/Edinger cooling/GRanD reservoir buffering). Verified `test_heat_pond_and_river.py` (`3/3` passed under `NUMBA_BOUNDSCHECK=1`).
 - **2026-12-03 (`M4`, `93c375b`):** Implemented `mosartwmpy/heat/feedback.py` (exact two-way reservoir/channel forced evaporation deduction + `_update_channel_geometry` sync) and `mosartwmpy/heat/model.py` (`HeatModel` wired into `Model.initialize/update/finalize`). Verified `test_heat_two_way_coupling.py` and `test_heat_disabled_parity.py` (`4/4` passed under `NUMBA_BOUNDSCHECK=1`, including NetCDF thermal outputs, per-complex CSV export, and restart continuity).
 - **2026-12-03 (`M5`, `fb625d0`):** Exported compact (~406 KB total) SHA-256-verified neural-operator checkpoints from `thermal`: `geothermal_conus_27k.pt` (`27,704` params, `1.79 °C` @ 64×64 → `1.81 °C` @ 8×8 holdout), `conus_pond_geometries_8x8.npz`, `river_gno_illinois.pt` (`0.56 / 0.56 / 0.70 °C` RMSE, $R^2=0.995\text{–}0.997$), and `illinois_usgs_validation_2024.csv`. Implemented lazy-imported `mosartwmpy/heat/ml_operators.py` and verified `test_heat_ml_operators.py` (`1/1` passed in 11.95s).
-- **2026-12-03 (`M6`):** Added `mosartwmpy/tests/test_heat_with_without.py` (paired A/B/C/D integration suite across CONUS and Illinois cascade) and refined `pond.py` OC lake-circulation vs. net river-makeup scarcity physics. Verified `8/8` tests pass under `NUMBA_BOUNDSCHECK=1`. Full 80,053-cell CONUS wall-time benchmark: `without_thermal = 313.9 ms/step`, `with_thermal_numba_2way = 306.2 ms/step` (~0% overhead), `with_thermal_geothermal_gno = 323.4 ms/step` (`+3.0%` overhead for 77 CONUS `8×8` `GeoThermalOperator` ponds + 16 Illinois `RiverThermalGNO` cells).
+- **2026-12-03 (`M6`, `3884915`):** Added `mosartwmpy/tests/test_heat_with_without.py` (paired A/B/C/D integration suite across CONUS and Illinois cascade) and refined `pond.py` OC lake-circulation vs. net river-makeup scarcity physics. Verified `8/8` tests pass under `NUMBA_BOUNDSCHECK=1`. Full 80,053-cell CONUS wall-time benchmark: `without_thermal = 313.9 ms/step`, `with_thermal_numba_2way = 306.2 ms/step` (~0% overhead), `with_thermal_geothermal_gno = 323.4 ms/step` (`+3.0%` overhead for 77 CONUS `8×8` `GeoThermalOperator` ponds + 16 Illinois `RiverThermalGNO` cells).
+- **2026-12-03 (`M7`):** Implemented `mosartwmpy/heat/storyline.py`, CLI runner `scripts/generate_thermal_storyline.py`, and headless smoke test `mosartwmpy/tests/test_heat_storyline.py` (passed in `27.96s` under `NUMBA_BOUNDSCHECK=1`). Generated and visually verified all 5 240-DPI storyline figures (`docs/figures/storyline_01..05_*.png`), `docs/figures/storyline_metrics.json`, and narrative report `docs/THERMAL_STORYLINE.md` (Severe `+4 °C, −25% Q`: `10.86 GW` / `11.1%` lost, `5` trips, `27.0 m³/s` forced evaporation, `−0.9%` ML wall-time delta vs. baseline).
