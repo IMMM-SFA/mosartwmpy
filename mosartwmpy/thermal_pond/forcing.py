@@ -1,4 +1,4 @@
-"""Meteorological forcing loaders for ``mosartwmpy.heat``.
+"""Meteorological forcing loaders for ``mosartwmpy.thermal_pond``.
 
 Supports three input modes:
   1. ``constant``: Spatially uniform (or constant-value) meteorology for controlled unit tests.
@@ -30,14 +30,14 @@ from mosartwmpy.state.state import State
 def _default_jja_met_path() -> Path:
     return Path(
         str(
-            importlib.resources.files("mosartwmpy.heat.data").joinpath(
+            importlib.resources.files("mosartwmpy.thermal_pond.data").joinpath(
                 "conus_jja_p95_heatwave_met.csv"
             )
         )
     )
 
 
-class HeatForcingLoader:
+class ThermalForcingLoader:
     """Populates per-cell meteorological forcing arrays on ``state`` each timestep."""
 
     def __init__(self, grid: Grid, config: Benedict, mask: np.ndarray):
@@ -46,16 +46,20 @@ class HeatForcingLoader:
         self.mask = mask
         self.n_active = len(grid.id)
 
-        self.read_from_file = bool(config.get("heat.meteorology.read_from_file", True))
-        self.fmt = str(config.get("heat.meteorology.format", "constant")).lower()
-        self.delta_air_temp_c = float(config.get("heat.meteorology.delta_air_temp_c", 0.0))
-        self.wind_multiplier = float(config.get("heat.meteorology.wind_multiplier", 1.0))
+        self.read_from_file = bool(config.get("thermal_pond.meteorology.read_from_file", True))
+        self.fmt = str(config.get("thermal_pond.meteorology.format", "constant")).lower()
+        self.delta_air_temp_c = float(config.get("thermal_pond.meteorology.delta_air_temp_c", 0.0))
+        self.wind_multiplier = float(config.get("thermal_pond.meteorology.wind_multiplier", 1.0))
 
-        self.var_air = str(config.get("heat.meteorology.variables.air_temperature", "AirTemp_C"))
-        self.var_rh = str(config.get("heat.meteorology.variables.relative_humidity", "RH_pct"))
-        self.var_wind = str(config.get("heat.meteorology.variables.wind_speed", "Wind_ms"))
+        self.var_air = str(
+            config.get("thermal_pond.meteorology.variables.air_temperature", "AirTemp_C")
+        )
+        self.var_rh = str(
+            config.get("thermal_pond.meteorology.variables.relative_humidity", "RH_pct")
+        )
+        self.var_wind = str(config.get("thermal_pond.meteorology.variables.wind_speed", "Wind_ms"))
         self.var_sw = str(
-            config.get("heat.meteorology.variables.shortwave_radiation", "Shortwave_Wm2")
+            config.get("thermal_pond.meteorology.variables.shortwave_radiation", "Shortwave_Wm2")
         )
 
         # Precomputed structures for complex_table interpolation
@@ -92,20 +96,20 @@ class HeatForcingLoader:
         return np.sum(vals[self._idw_idx] * self._idw_weights, axis=1)
 
     def _init_complex_table(self) -> None:
-        path_cfg = self.config.get("heat.meteorology.path", None)
+        path_cfg = self.config.get("thermal_pond.meteorology.path", None)
         path = Path(path_cfg) if path_cfg else _default_jja_met_path()
         if not path.exists():
             raise FileNotFoundError(f"Meteorology complex_table path not found: {path}")
 
         if path.is_dir():
             # Directory of per-complex ERA5 parquet files (`{cid}_era5_hourly_*.parquet`)
-            cx_path_cfg = self.config.get("heat.fleet.complexes_path", None)
+            cx_path_cfg = self.config.get("thermal_pond.fleet.complexes_path", None)
             cx_path = (
                 Path(cx_path_cfg)
                 if cx_path_cfg
                 else Path(
                     str(
-                        importlib.resources.files("mosartwmpy.heat.data").joinpath(
+                        importlib.resources.files("mosartwmpy.thermal_pond.data").joinpath(
                             "conus_pond_complexes.csv"
                         )
                     )
@@ -144,7 +148,7 @@ class HeatForcingLoader:
                 f"Meteorology table `{path}` must contain `{lat_col}` and `{lon_col}` columns."
             )
 
-        time_col = self.config.get("heat.meteorology.time", "time")
+        time_col = self.config.get("thermal_pond.meteorology.time", "time")
         if time_col in df.columns:
             # Time-varying station table
             id_col = "pond_complex_id" if "pond_complex_id" in df.columns else None
@@ -193,13 +197,13 @@ class HeatForcingLoader:
     def _load_netcdf(
         self, current_time: datetime
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-        path = str(self.config.get("heat.meteorology.path"))
+        path = str(self.config.get("thermal_pond.meteorology.path"))
         path = re.sub("{(?:Y|y)[^}]*}", current_time.strftime("%Y"), path)
         path = re.sub("{(?:M|m)[^}]*}", current_time.strftime("%m"), path)
         path = re.sub("{(?:D|d)[^}]*}", current_time.strftime("%d"), path)
-        lat_name = str(self.config.get("heat.meteorology.latitude", "lat"))
-        lon_name = str(self.config.get("heat.meteorology.longitude", "lon"))
-        time_name = str(self.config.get("heat.meteorology.time", "time"))
+        lat_name = str(self.config.get("thermal_pond.meteorology.latitude", "lat"))
+        lon_name = str(self.config.get("thermal_pond.meteorology.longitude", "lon"))
+        time_name = str(self.config.get("thermal_pond.meteorology.time", "time"))
 
         with xr.open_dataset(path) as ds:
             ds = ds.sortby([lat_name, lon_name])
@@ -234,15 +238,21 @@ class HeatForcingLoader:
         if self.read_from_file:
             if self.fmt == "constant":
                 c_air = float(
-                    self.config.get("heat.meteorology.constant_values.air_temperature_c", 28.0)
+                    self.config.get(
+                        "thermal_pond.meteorology.constant_values.air_temperature_c", 28.0
+                    )
                 )
                 c_rh = float(
-                    self.config.get("heat.meteorology.constant_values.relative_humidity_pct", 65.0)
+                    self.config.get(
+                        "thermal_pond.meteorology.constant_values.relative_humidity_pct", 65.0
+                    )
                 )
-                c_w = float(self.config.get("heat.meteorology.constant_values.wind_speed_ms", 3.0))
+                c_w = float(
+                    self.config.get("thermal_pond.meteorology.constant_values.wind_speed_ms", 3.0)
+                )
                 c_sw = float(
                     self.config.get(
-                        "heat.meteorology.constant_values.shortwave_radiation_wm2", 240.0
+                        "thermal_pond.meteorology.constant_values.shortwave_radiation_wm2", 240.0
                     )
                 )
                 state.air_temperature_c[:] = c_air
@@ -284,7 +294,7 @@ class HeatForcingLoader:
                 state.shortwave_radiation_wm2[:] = sw
             else:
                 raise ValueError(
-                    f"Unsupported `heat.meteorology.format: {self.fmt}`; expected "
+                    f"Unsupported `thermal_pond.meteorology.format: {self.fmt}`; expected "
                     f"'constant', 'complex_table', or 'netcdf'."
                 )
 

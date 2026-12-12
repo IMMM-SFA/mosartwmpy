@@ -68,7 +68,7 @@ class Parameters:
         # Liquid water tracer index [-]
         self.LIQUID_TRACER = 0
 
-        # Heat transport and thermoelectric cooling physical constants
+        # Thermal cooling-pond and thermoelectric physical constants
         # Density of liquid water [kg/m3]
         self.water_density_kg_m3 = 998.0
         # Specific heat capacity of liquid water [J/(kg*K)]
@@ -86,6 +86,3 @@ class Parameters:
         self.hpa_to_mmhg = 0.75006168
         # Bowen constant in Brady/Edinger surface heat exchange [mmHg/degC]
         self.bowen_mmhg_per_c = 0.47
-        # Physical liquid-water temperature clamps [degC]
-        self.min_river_temp_c = 0.0
-        self.max_river_temp_c = 45.0

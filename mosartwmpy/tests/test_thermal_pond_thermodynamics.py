@@ -1,4 +1,4 @@
-"""Unit tests and cross-repo parity tests for ``mosartwmpy.heat.thermodynamics``."""
+"""Unit tests and cross-repo parity tests for ``mosartwmpy.thermal_pond.thermodynamics``."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import unittest
 
 import numpy as np
 
-from mosartwmpy.heat.thermodynamics import (
+from mosartwmpy.thermal_pond.thermodynamics import (
     condenser_pressure_inhg_scalar,
     edinger_surface_exchange_grid,
     edinger_surface_exchange_scalar,
@@ -27,7 +27,7 @@ except ImportError:
     HAS_THERMAL = False
 
 
-class HeatThermodynamicsTest(unittest.TestCase):
+class ThermalPondThermodynamicsTest(unittest.TestCase):
     """Physics invariants and numerical parity with ``thermal.thermodynamics``."""
 
     def test_condenser_pressure_monotonic_and_zero_penalty_at_design(self):

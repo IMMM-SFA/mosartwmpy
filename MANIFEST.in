@@ -1,5 +1,5 @@
 graft mosartwmpy/tests
-graft mosartwmpy/heat/data
+graft mosartwmpy/thermal_pond/data
 include mosartwmpy/*.yaml
 global-exclude *.py[cod]
 prune input

@@ -1,10 +1,10 @@
-"""Reproducible 4-act storyline simulation runner and publication figure generator.
+"""Reproducible cooling-pond storyline simulation runner and publication figure generator.
 
-Executes live paired ``mosartwmpy`` simulations comparing **Without Thermal** (baseline
-``v1.0.0`` hydrology) vs. **With Thermal** (one-way, two-way coupled, and optional
-``GeoThermalOperator`` + ``RiverThermalGNO`` neural-operator hybrid) across both the Upper
-Illinois River cascade and the full 80,053-cell CONUS cooling-pond fleet (84 active complexes,
-97.8 GW), generating 5 multi-panel storyline figures and ``docs/THERMAL_STORYLINE.md``.
+Executes live paired ``mosartwmpy`` simulations comparing **Without Thermal Pond** (baseline
+``v1.0.0`` hydrology) vs. **With ``mosartwmpy.thermal_pond``** (pure-Numba transient Ryan-Harleman
+and pretrained ``ThermalPondOperator`` v2 Landsat+ECOSTRESS diurnal 8x8 neural operator) across the
+full 80,053-cell CONUS cooling-pond fleet (84 active complexes, 97.8 GW), generating 4 multi-panel
+storyline figures and ``docs/THERMAL_STORYLINE.md``.
 """
 
 from __future__ import annotations
@@ -23,14 +23,13 @@ import pandas as pd
 import yaml
 
 matplotlib.use("Agg")
-import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 from matplotlib.gridspec import GridSpec
 from matplotlib.patches import FancyBboxPatch
 
 from mosartwmpy import Model
 from mosartwmpy.grid.grid import Grid
-from mosartwmpy.heat.thermodynamics import rankine_condenser_dispatch_scalar
+from mosartwmpy.thermal_pond.thermodynamics import rankine_condenser_dispatch_scalar
 
 # Consistent executive storyline color palette
 PALETTE = {
@@ -83,14 +82,14 @@ def _tests_dir():
     return importlib.resources.files("mosartwmpy").joinpath("tests")
 
 
-def _heat_data_dir():
-    return importlib.resources.files("mosartwmpy.heat.data")
+def _pond_data_dir():
+    return importlib.resources.files("mosartwmpy.thermal_pond.data")
 
 
 def _run_conus_scenario(
     tmpdir: str,
     name: str,
-    heat_cfg: dict[str, Any],
+    tp_cfg: dict[str, Any],
     n_steps: int = 8,
     measure_wall_time: bool = False,
 ) -> dict[str, Any]:
@@ -118,7 +117,7 @@ def _run_conus_scenario(
                 "demand": {"path": str(tests.joinpath("mean_demand.parquet"))},
             },
         },
-        "heat": heat_cfg,
+        "thermal_pond": tp_cfg,
     }
     cfg_path = Path(tmpdir) / f"{name}.yaml"
     cfg_path.write_text(yaml.safe_dump(config))
@@ -149,80 +148,35 @@ def _run_conus_scenario(
             "reservoir_storage": m.state.reservoir_storage.copy(),
             "ms_per_step": ms_per_step,
         }
-        if m.heat is not None:
-            res["river_temp_c"] = m.state.channel_water_temperature_c.copy()
+        if m.thermal_pond is not None:
             res["t_eq_c"] = m.state.equilibrium_temperature_c.copy()
             res["evap_loss_m3s"] = m.state.thermal_evaporative_loss_m3s.copy()
             res["water_deficit_m3s"] = m.state.thermal_water_deficit_m3s.copy()
             res["derate_mw_cell"] = m.state.thermal_power_derate_mw.copy()
-            res["summary"] = m.heat.get_fleet_summary()
-            cx = m.heat.get_complex_dataframe()
+            res["summary"] = m.thermal_pond.get_fleet_summary()
+            cx = m.thermal_pond.get_complex_dataframe()
             res["complex_last"] = (
                 cx[cx["timestamp"] == cx["timestamp"].max()].copy() if not cx.empty else cx
             )
-            if m.heat.geo_adapter is not None:
+            if m.thermal_pond.pond_adapter is not None:
                 showcases = {}
                 for cid in ("CPLX_IL_06022", "CPLX_TX_06145", "CPLX_TX_03470", "CPLX_NC_02712"):
-                    sh = m.heat.geo_adapter.predict_highres_showcase(
+                    sh = m.thermal_pond.pond_adapter.predict_highres_showcase(
                         cid,
                         m.current_time,
                         m.state,
-                        m.heat.t_pond_bulk_c,
-                        m.heat.cx_q_reject_mwth,
-                        m.heat.cx_k_s_eff,
+                        m.thermal_pond.t_pond_bulk_c,
+                        m.thermal_pond.cx_q_reject_mwth,
+                        m.thermal_pond.cx_k_s_eff,
                     )
                     if sh is not None:
                         showcases[cid] = sh
                 res["showcases"] = showcases
-                res["geo_metrics_by_res"] = m.heat.geo_adapter.metrics_by_res
-            if m.heat.gno_adapter is not None:
-                res["gno_metrics"] = m.heat.gno_adapter.holdout_metrics
+                res["landsat_metrics_by_res"] = m.thermal_pond.pond_adapter.metrics_by_res
+                res["combined_metrics_by_res"] = m.thermal_pond.pond_adapter.combined_metrics_by_res
         return res
     finally:
         m.finalize()
-
-
-def _extract_illinois_transect(
-    run_res: dict[str, Any], start_lat: float = 41.52, start_lon: float = -88.08, max_hops: int = 12
-) -> pd.DataFrame:
-    """Follow active MOSART downstream links from Des Plaines Joliet through Dresden -> Starved Rock."""
-    lats = run_res["lat"]
-    lons = run_res["lon"]
-    gids = run_res["grid_id"]
-    dns = run_res["downstream_id"]
-    gid_to_idx = {int(g): i for i, g in enumerate(gids)}
-
-    # Start near Des Plaines / Kankakee head of Illinois corridor
-    dists = Grid.haversine(lats, lons, start_lat, start_lon)
-    # Pick closest mainstem cell (upstream_cell_count >= 15)
-    cand = np.flatnonzero(run_res["upstream_cell_count"] >= 15)
-    cur = int(cand[int(np.argmin(dists[cand]))])
-
-    rows = []
-    cum_km = 0.0
-    prev_lat, prev_lon = float(lats[cur]), float(lons[cur])
-    for hop in range(max_hops):
-        lat_c, lon_c = float(lats[cur]), float(lons[cur])
-        if hop > 0:
-            cum_km += float(Grid.haversine(prev_lat, prev_lon, lat_c, lon_c))
-        rows.append(
-            {
-                "hop": hop,
-                "km": cum_km,
-                "lat": lat_c,
-                "lon": lon_c,
-                "flow_m3s": float(run_res["flow"][cur]),
-                "river_temp_c": (
-                    float(run_res["river_temp_c"][cur]) if "river_temp_c" in run_res else np.nan
-                ),
-            }
-        )
-        prev_lat, prev_lon = lat_c, lon_c
-        dn_gid = int(dns[cur])
-        if dn_gid not in gid_to_idx:
-            break
-        cur = gid_to_idx[dn_gid]
-    return pd.DataFrame(rows)
 
 
 def _plot_act1_blind_spot(
@@ -253,11 +207,11 @@ def _plot_act1_blind_spot(
         color=PALETTE["thermal_2w"],
     )
     fig.suptitle(
-        "What Hydrology-Only MOSART-WM Sees vs. What Coupled Thermal Models Reveal",
+        "What Hydrology-Only MOSART-WM Sees vs. What Coupled Cooling-Pond Models Reveal",
         x=0.05,
         y=0.930,
         ha="left",
-        fontsize=15.5,
+        fontsize=15.2,
         fontweight="bold",
         color=PALETTE["ink"],
     )
@@ -265,7 +219,7 @@ def _plot_act1_blind_spot(
         0.05,
         0.888,
         "Paired 80,053-cell CONUS 1/8° NLDAS runs under Severe Compound Heatwave + Drought (+4 °C air, −15% wind, −25% runoff; 84 active complexes, 97.8 GW)",
-        fontsize=9.8,
+        fontsize=9.6,
         color=PALETTE["muted"],
     )
 
@@ -275,7 +229,7 @@ def _plot_act1_blind_spot(
     land_mask = (lat >= 24.5) & (lat <= 49.8) & (lon >= -125.0) & (lon <= -66.5)
     river_mask = land_mask & (up >= 8)
 
-    # Left Map: Without Thermal (mosartwmpy v1.0.0 baseline)
+    # Left Map: Without Thermal Pond (mosartwmpy v1.0.0 baseline)
     ax1 = fig.add_subplot(gs[0, 0])
     ax1.scatter(
         lon[land_mask],
@@ -300,7 +254,9 @@ def _plot_act1_blind_spot(
     )
     cb1 = plt.colorbar(sc1, ax=ax1, fraction=0.032, pad=0.02, shrink=0.72)
     cb1.set_label("log10 Main-Channel Flow [m³/s]", fontsize=8.5)
-    ax1.set_title("WITHOUT Thermal (mosartwmpy v1.0.0 Baseline)", color=PALETTE["baseline"], pad=8)
+    ax1.set_title(
+        "WITHOUT thermal_pond (mosartwmpy v1.0.0 Baseline)", color=PALETTE["baseline"], pad=8
+    )
     ax1.set_xlim(-125.2, -66.5)
     ax1.set_ylim(24.3, 49.8)
     ax1.set_xlabel("Longitude (°E)")
@@ -310,11 +266,11 @@ def _plot_act1_blind_spot(
         -123.5,
         26.0,
         "Hydrology-Only Blind Spot:\n"
-        "• River water temperature: NOT MODELED\n"
-        "• Cooling-pond heat stress: 0 MW reported\n"
+        "• Cooling-pond plume & intake temps: NOT MODELED\n"
+        "• Rankine condenser heat derating: 0 MW reported\n"
         "• Thermal safety trips (≥40 °C): 0 flagged\n"
         "• Forced thermoelectric evap: 0.0 m³/s",
-        fontsize=8.6,
+        fontsize=8.5,
         bbox={
             "boxstyle": "round,pad=0.5",
             "facecolor": "#FFFFFF",
@@ -323,38 +279,29 @@ def _plot_act1_blind_spot(
         },
     )
 
-    # Right Map: With Thermal (Two-Way Coupled CONUS)
+    # Right Map: With Thermal Pond (Two-Way Coupled CONUS)
     ax2 = fig.add_subplot(gs[0, 1])
-    ax2.scatter(
+    t_eq = run_severe_2w["t_eq_c"][land_mask]
+    sc2 = ax2.scatter(
         lon[land_mask],
         lat[land_mask],
-        s=0.35,
-        c="#F1F5F9",
+        s=0.45,
+        c=t_eq,
+        cmap="YlOrRd",
+        vmin=20.0,
+        vmax=40.0,
+        alpha=0.52,
         marker="s",
         linewidths=0,
         rasterized=True,
     )
-    t_riv = run_severe_2w["river_temp_c"][river_mask]
-    sc2 = ax2.scatter(
-        lon[river_mask],
-        lat[river_mask],
-        s=np.clip(np.log1p(up[river_mask]) * 0.9, 0.8, 7.0),
-        c=t_riv,
-        cmap="YlOrRd",
-        vmin=20.0,
-        vmax=40.0,
-        alpha=0.82,
-        linewidths=0,
-        rasterized=True,
-    )
     cb2 = plt.colorbar(sc2, ax=ax2, fraction=0.032, pad=0.02, shrink=0.72)
-    cb2.set_label("Simulated River Temperature [°C]", fontsize=8.5)
+    cb2.set_label("Surface Equilibrium Temp T_eq [°C]", fontsize=8.5)
 
     # Overlay 84 active cooling-pond complexes sized by capacity & colored by derate/trip
     cx = run_severe_2w["complex_last"].copy()
     cx["loss_pct"] = 100.0 * cx["derate_mw"] / np.maximum(cx["rated_mw"], 1.0)
-    # Match complex coordinates from catalog
-    cx_cat = pd.read_csv(str(_heat_data_dir().joinpath("conus_pond_complexes.csv")))[
+    cx_cat = pd.read_csv(str(_pond_data_dir().joinpath("conus_pond_complexes.csv")))[
         ["pond_complex_id", "plant_latitude", "plant_longitude"]
     ]
     cx = cx.merge(cx_cat, on="pond_complex_id", how="left")
@@ -364,31 +311,30 @@ def _plot_act1_blind_spot(
     ax2.scatter(
         normal_cx["plant_longitude"],
         normal_cx["plant_latitude"],
-        s=np.clip(normal_cx["rated_mw"] / 14.0, 22, 220),
+        s=np.clip(normal_cx["rated_mw"] / 14.0, 24, 230),
         c=normal_cx["loss_pct"],
         cmap="Oranges",
         vmin=0.0,
         vmax=15.0,
         edgecolors="#0F172A",
-        linewidths=0.6,
-        alpha=0.92,
+        linewidths=0.65,
+        alpha=0.94,
         zorder=5,
-        label="Active Plant (Partial Derate)",
+        label="Active Complex (Partial Derate)",
     )
     if len(tripped_cx) > 0:
         ax2.scatter(
             tripped_cx["plant_longitude"],
             tripped_cx["plant_latitude"],
-            s=np.clip(tripped_cx["rated_mw"] / 10.0, 110, 320),
+            s=np.clip(tripped_cx["rated_mw"] / 10.0, 120, 330),
             c=PALETTE["thermal_trip"],
             marker="*",
             edgecolors="#FFFFFF",
             linewidths=0.9,
             zorder=7,
-            label="≥40 °C Thermal Trip",
+            label="≥40 °C Thermal Safety Trip",
         )
 
-    # Annotate top vulnerable / iconic plants without overlap
     callouts = [
         ("CPLX_IL_06026", "LaSalle (IL)", (-9.0, 2.8)),
         ("CPLX_TX_06145", "Comanche Peak (TX)", (-15.5, 2.0)),
@@ -422,7 +368,9 @@ def _plot_act1_blind_spot(
         )
 
     ax2.set_title(
-        "WITH Thermal (mosartwmpy + thermal Two-Way Coupled)", color=PALETTE["thermal_2w"], pad=8
+        "WITH mosartwmpy.thermal_pond (Two-Way Coupled CONUS Fleet)",
+        color=PALETTE["thermal_2w"],
+        pad=8,
     )
     ax2.set_xlim(-125.2, -66.5)
     ax2.set_ylim(24.3, 49.8)
@@ -458,10 +406,10 @@ def _plot_act1_blind_spot(
             PALETTE["thermal_trip"],
         ),
         (
-            "River Thermal Stress Revealed",
+            "Cooling-Pond Thermal Stress",
             "Unmodeled",
-            f"Peak {s_sev['max_river_temp_c']:.1f} °C",
-            f"Mean intake {s_sev['mean_intake_temp_c']:.1f} °C (p90: {s_sev['p90_intake_temp_c']:.1f} °C)",
+            f"Mean {s_sev['mean_intake_temp_c']:.1f} °C (p90 {s_sev['p90_intake_temp_c']:.1f} °C)",
+            f"Peak outfall hotspot {s_sev['max_hotspot_temp_c']:.1f} °C",
             PALETTE["thermal_1w"],
         ),
         (
@@ -507,7 +455,7 @@ def _plot_act1_blind_spot(
             x0 + 0.012,
             0.30,
             f"With: {with_txt}",
-            fontsize=10.3,
+            fontsize=9.8,
             fontweight="bold",
             color=accent,
             transform=ax_kpi.transAxes,
@@ -525,281 +473,11 @@ def _plot_act1_blind_spot(
     plt.close(fig)
 
 
-def _plot_act2_illinois_cascade(
-    out_path: Path,
-    run_il_amb: dict[str, Any],
-    run_il_base: dict[str, Any],
-    run_il_drought: dict[str, Any],
-) -> dict[str, float]:
-    """Act 2: Upper Illinois River longitudinal cascade + Summer 2024 USGS/EIA validation."""
-    val_df = pd.read_csv(str(_heat_data_dir().joinpath("illinois_usgs_validation_2024.csv")))
-    val_df["date"] = pd.to_datetime(val_df["date"])
-
-    tr_amb = _extract_illinois_transect(run_il_amb, max_hops=10)
-    tr_base = _extract_illinois_transect(run_il_base, max_hops=10)
-    tr_dr = _extract_illinois_transect(run_il_drought, max_hops=10)
-
-    fig = plt.figure(figsize=(15.5, 8.6), dpi=240)
-    gs = GridSpec(
-        2,
-        2,
-        height_ratios=[1.15, 1.0],
-        hspace=0.35,
-        wspace=0.22,
-        left=0.06,
-        right=0.96,
-        top=0.835,
-        bottom=0.08,
-    )
-
-    fig.text(
-        0.06,
-        0.960,
-        "ACT 2 · DOWN THE RIVER CASCADE",
-        fontsize=9.5,
-        fontweight="bold",
-        color=PALETTE["ml_teal"],
-    )
-    fig.suptitle(
-        "Upper Illinois River Thermal Plume Propagation & Real 2024 USGS / Rankine Validation",
-        x=0.06,
-        y=0.930,
-        ha="left",
-        fontsize=15.0,
-        fontweight="bold",
-        color=PALETTE["ink"],
-    )
-    fig.text(
-        0.06,
-        0.888,
-        "Coupling mosartwmpy river routing with Dresden (1,797 MW) & LaSalle (2,264 MW) + pretrained RiverThermalGNO (0.56 °C Seneca / 0.70 °C Starved Rock RMSE)",
-        fontsize=9.6,
-        color=PALETTE["muted"],
-    )
-
-    # Panel A: Longitudinal river-km thermal profile from live mosartwmpy runs
-    ax1 = fig.add_subplot(gs[0, 0])
-    km = tr_base["km"].to_numpy()
-    ax1.axhspan(
-        26.0,
-        27.5,
-        color=PALETTE["baseline_light"],
-        alpha=0.20,
-        label="Without Thermal: no T_river state",
-    )
-    ax1.plot(
-        km,
-        tr_amb["river_temp_c"],
-        "--o",
-        color=PALETTE["baseline"],
-        lw=1.8,
-        ms=4.5,
-        label="With Thermal (Ambient Only, No Plants)",
-    )
-    ax1.plot(
-        km,
-        tr_base["river_temp_c"],
-        "-s",
-        color=PALETTE["thermal_1w"],
-        lw=2.3,
-        ms=5.0,
-        label="With Thermal (+ Coupled Plants, Baseline)",
-    )
-    ax1.plot(
-        km,
-        tr_dr["river_temp_c"],
-        "-^",
-        color=PALETTE["thermal_2w"],
-        lw=2.4,
-        ms=5.5,
-        label="With Thermal (+ Plants, +4 °C & −40% Drought)",
-    )
-    ax1.axhline(32.0, color=PALETTE["thermal_trip"], ls=":", lw=1.2, alpha=0.85)
-    ax1.text(
-        km[-1] * 0.98,
-        31.75,
-        "32 °C Thermal Compliance Threshold",
-        ha="right",
-        va="top",
-        fontsize=8.0,
-        color=PALETTE["thermal_trip"],
-        fontweight="bold",
-    )
-
-    # Mark Dresden and LaSalle positions along transect
-    ax1.set_ylim(25.6, 37.8)
-    if len(km) >= 3:
-        ax1.axvline(km[2], color=PALETTE["muted"], ls="-.", lw=1.0, alpha=0.7)
-        ax1.text(
-            km[2] + 1.5,
-            26.0,
-            "Dresden\n(1,797 MW)",
-            fontsize=8.0,
-            fontweight="bold",
-            color=PALETTE["ink"],
-        )
-    if len(km) >= 5:
-        ax1.axvline(km[4], color=PALETTE["muted"], ls="-.", lw=1.0, alpha=0.7)
-        ax1.text(
-            km[4] + 1.5,
-            26.0,
-            "LaSalle\nBlowdown",
-            fontsize=8.0,
-            color=PALETTE["muted"],
-        )
-
-    ax1.set_title("A. MOSART-WM Longitudinal Profile (Des Plaines → Illinois River)")
-    ax1.set_xlabel("River Distance Downstream from Des Plaines / Joliet [km]")
-    ax1.set_ylabel("Simulated Main-Channel Temperature [°C]")
-    ax1.grid(True, alpha=0.5)
-    ax1.legend(loc="upper right", fontsize=7.8)
-
-    # Panel B: Summer 2024 Real USGS Validation (Seneca below Dresden & Starved Rock below LaSalle)
-    ax2 = fig.add_subplot(gs[0, 1])
-    ax2.plot(
-        val_df["date"],
-        val_df["Seneca_Obs_C"],
-        color=PALETTE["obs"],
-        lw=1.9,
-        label="USGS 05543010 Seneca Obs (below Dresden)",
-    )
-    ax2.plot(
-        val_df["date"],
-        val_df["Seneca_GNO_C"],
-        color=PALETTE["ml_teal"],
-        lw=1.7,
-        ls="--",
-        label="RiverThermalGNO Seneca (0.56 °C RMSE, R²=0.997)",
-    )
-    ax2.plot(
-        val_df["date"],
-        val_df["Kankakee_Temp_C"],
-        color=PALETTE["baseline"],
-        lw=1.2,
-        alpha=0.75,
-        label="Upstream Kankakee Obs (unheated reference)",
-    )
-    ax2.fill_between(
-        val_df["date"],
-        val_df["Kankakee_Temp_C"],
-        val_df["Seneca_Obs_C"],
-        where=val_df["Seneca_Obs_C"] > val_df["Kankakee_Temp_C"],
-        color=PALETTE["thermal_1w"],
-        alpha=0.18,
-        label="Observed Dresden Thermal Plume (+ΔT)",
-    )
-    ax2.set_title("B. Real Summer 2024 Validation: USGS Gauges vs. RiverThermalGNO")
-    ax2.set_ylabel("Daily River Temperature [°C]")
-    ax2.set_xlabel("Summer 2024 Date")
-    ax2.xaxis.set_major_locator(mdates.DayLocator(bymonthday=(1, 15)))
-    ax2.xaxis.set_major_formatter(mdates.DateFormatter("%b %d"))
-    ax2.tick_params(axis="x", labelsize=8.2)
-    ax2.grid(True, alpha=0.5)
-    ax2.legend(loc="lower center", fontsize=7.6, ncol=2)
-
-    # Panel C (Bottom Left): Dresden Coupled Backpressure & Derating Time Series (Summer 2024)
-    ax3 = fig.add_subplot(gs[1, 0])
-    ax3_r = ax3.twinx()
-    l1 = ax3.fill_between(
-        val_df["date"],
-        0.0,
-        val_df["Dresden_GNO_Derate_MW"],
-        color=PALETTE["thermal_2w"],
-        alpha=0.28,
-        label="Dresden Coupled Rankine Derate [MWe]",
-    )
-    ax3.plot(val_df["date"], val_df["Dresden_GNO_Derate_MW"], color=PALETTE["thermal_2w"], lw=1.6)
-    l2 = ax3_r.plot(
-        val_df["date"],
-        val_df["Dresden_GNO_Pressure_inHg"],
-        color=PALETTE["ink"],
-        lw=1.5,
-        ls="--",
-        label="Condenser Backpressure [inHgA]",
-    )
-    ax3.set_title("C. Coupled Dresden Nuclear Backpressure & Summer Derating (2024)")
-    ax3.set_ylabel("Electrical Derate [MWe]", color=PALETTE["thermal_2w"])
-    ax3_r.set_ylabel("Condenser Pressure [inHgA]", color=PALETTE["ink"])
-    ax3.set_ylim(0.0, 35.0)
-    ax3_r.set_ylim(1.45, 2.55)
-    ax3.set_xlabel("Summer 2024 Date")
-    ax3.xaxis.set_major_locator(mdates.DayLocator(bymonthday=(1, 15)))
-    ax3.xaxis.set_major_formatter(mdates.DateFormatter("%b %d"))
-    ax3.tick_params(axis="x", labelsize=8.2)
-    ax3.grid(True, alpha=0.5)
-    ax3.legend(
-        [l1, l2[0]],
-        ["Dresden Coupled Rankine Derate [MWe]", "Condenser Backpressure [inHgA]"],
-        loc="upper right",
-        fontsize=8.0,
-    )
-
-    # Panel D (Bottom Right): Quantitative Plume & Derate Jump Summary (Without vs Ambient vs Plants vs Drought)
-    ax4 = fig.add_subplot(gs[1, 1])
-    dresden_km_idx = min(2, len(tr_base) - 1)
-    t_amb_d = float(tr_amb["river_temp_c"].iloc[dresden_km_idx])
-    t_base_d = float(tr_base["river_temp_c"].iloc[dresden_km_idx])
-    t_dr_d = float(tr_dr["river_temp_c"].iloc[dresden_km_idx])
-    mean_plume_obs = float((val_df["Seneca_Obs_C"] - val_df["Kankakee_Temp_C"]).mean())
-
-    labels = [
-        "Without Thermal\n(v1.0.0 Baseline)",
-        "Ambient Thermal\n(No Plants)",
-        "Coupled Plants\n(Baseline Flow)",
-        "Coupled Plants\n(+4°C, −40% Q)",
-    ]
-    vals = [0.0, t_amb_d, t_base_d, t_dr_d]
-    colors = [PALETTE["grid"], PALETTE["baseline"], PALETTE["thermal_1w"], PALETTE["thermal_2w"]]
-    bars = ax4.bar(labels, vals, color=colors, edgecolor=PALETTE["ink"], linewidth=0.8, width=0.58)
-    for b, v in zip(bars, vals):
-        txt = "Not Modeled" if v == 0.0 else f"{v:.1f} °C"
-        ax4.text(
-            b.get_x() + b.get_width() / 2.0,
-            v + 0.8,
-            txt,
-            ha="center",
-            va="bottom",
-            fontsize=8.8,
-            fontweight="bold",
-        )
-    ax4.axhline(32.0, color=PALETTE["thermal_trip"], ls=":", lw=1.2)
-    ax4.set_ylim(0, max(vals) + 14.5)
-    ax4.set_ylabel("Dresden Reach River Temp [°C]")
-    ax4.set_title("D. Compound Heatwave + Drought Plume Amplification")
-    ax4.grid(True, axis="y", alpha=0.5)
-    ax4.text(
-        0.03,
-        0.96,
-        f"Summer 2024 USGS obs mean Dresden plume: +{mean_plume_obs:.2f} °C\n"
-        f"MOSART plume step (Plants vs Ambient): +{t_base_d - t_amb_d:.2f} °C\n"
-        f"Compound drought amplification: +{t_dr_d - t_base_d:.2f} °C",
-        transform=ax4.transAxes,
-        va="top",
-        fontsize=8.1,
-        bbox={
-            "boxstyle": "round,pad=0.35",
-            "fc": "#FFFFFF",
-            "ec": PALETTE["border"],
-            "alpha": 0.95,
-        },
-    )
-
-    fig.savefig(out_path, dpi=240)
-    plt.close(fig)
-    return {
-        "dresden_temp_ambient_c": t_amb_d,
-        "dresden_temp_plants_base_c": t_base_d,
-        "dresden_temp_plants_drought_c": t_dr_d,
-        "summer_2024_obs_mean_plume_c": mean_plume_obs,
-        "summer_2024_dresden_peak_derate_mw": float(val_df["Dresden_GNO_Derate_MW"].max()),
-    }
-
-
-def _plot_act3_subgrid_geothermal(
+def _plot_act2_subgrid_thermal_pond_operator(
     out_path: Path,
     run_ml: dict[str, Any],
 ) -> None:
-    """Act 3: Inside a single MOSART cell — GeoThermalOperator 64x64 vs 8x8 plumes & Rankine cliff."""
+    """Act 2: Inside a single MOSART cell — ThermalPondOperator v2 (64x64 vs 8x8) & Rankine cliff."""
     fig = plt.figure(figsize=(15.5, 8.8), dpi=240)
     gs_top = GridSpec(
         1,
@@ -823,25 +501,25 @@ def _plot_act3_subgrid_geothermal(
     fig.text(
         0.05,
         0.960,
-        "ACT 3 · INSIDE A SINGLE MOSART CELL",
+        "ACT 2 · INSIDE A SINGLE MOSART CELL",
         fontsize=9.5,
         fontweight="bold",
         color=PALETTE["ml_teal"],
     )
     fig.suptitle(
-        "Sub-Grid 2D Cooling-Pond Plumes (GeoThermalOperator, 27.7k Params) & The Rankine Cliff",
+        "Sub-Grid 2D Plumes (ThermalPondOperator v2, 28.1k Params, Landsat+ECOSTRESS) & The Rankine Cliff",
         x=0.05,
         y=0.930,
         ha="left",
-        fontsize=15.0,
+        fontsize=14.4,
         fontweight="bold",
         color=PALETTE["ink"],
     )
     fig.text(
         0.05,
         0.888,
-        "A single 1/8° (~12 km) MOSART cell encloses an entire cooling lake; GeoThermalOperator stays flat (1.79 → 1.81 °C) at 8×8 scale to separate cool intake (p15) from hot outfall (p95)",
-        fontsize=9.5,
+        "A single 1/8° (~12 km) MOSART cell encloses an entire cooling lake; ThermalPondOperator v2 stays resolution-invariant down to 8×8 scale across all 24h solar phases",
+        fontsize=9.4,
         color=PALETTE["muted"],
     )
 
@@ -881,7 +559,7 @@ def _plot_act3_subgrid_geothermal(
             cb.ax.tick_params(labelsize=7.5)
             cb.set_label("°C", fontsize=7.5)
 
-    # Bottom Left: Cross-resolution invariance (64 -> 32 -> 16 -> 8 MOSART scale)
+    # Bottom Left: Cross-resolution invariance (64 -> 32 -> 16 -> 8 MOSART scale) on Exp G (1,090 held-out scenes)
     ax_res = fig.add_subplot(gs_bot[0, 0])
     res_labels = [
         "64×64\n(Native 30–120m)",
@@ -890,96 +568,107 @@ def _plot_act3_subgrid_geothermal(
         "8×8\n(MOSART Sub-Grid)",
     ]
     x = np.arange(len(res_labels))
-    geo_m = run_ml.get("geo_metrics_by_res", {})
-    geo_rmse = [
-        float(geo_m.get("64x64", {}).get("water_rmse_c", 1.79)),
-        float(geo_m.get("32x32", {}).get("water_rmse_c", 1.95)),
-        float(geo_m.get("16x16", {}).get("water_rmse_c", 1.81)),
-        float(geo_m.get("8x8", {}).get("water_rmse_c", 1.81)),
+    comb_m = run_ml.get("combined_metrics_by_res", {})
+    ls_m = run_ml.get("landsat_metrics_by_res", {})
+    tpo_comb = [
+        float(comb_m.get("64x64", {}).get("water_rmse_c", 2.40)),
+        float(comb_m.get("32x32", {}).get("water_rmse_c", 2.57)),
+        float(comb_m.get("16x16", {}).get("water_rmse_c", 2.48)),
+        float(comb_m.get("8x8", {}).get("water_rmse_c", 2.50)),
     ]
-    # Reference CONUS Exp E holdout benchmarks (674 held-out 2024-2025 scenes across 91 lakes)
-    unet_rmse = [1.94, 2.36, 2.71, 3.22]
-    fno_rmse = [1.79, 1.99, 2.14, 2.72]
-    ridge_rmse = [2.36, 2.41, 2.28, 2.21]
+    tpo_ls = [
+        float(ls_m.get("64x64", {}).get("water_rmse_c", 1.74)),
+        float(ls_m.get("32x32", {}).get("water_rmse_c", 1.96)),
+        float(ls_m.get("16x16", {}).get("water_rmse_c", 1.80)),
+        float(ls_m.get("8x8", {}).get("water_rmse_c", 1.83)),
+    ]
+    # Reference Exp G combined holdout benchmarks (1,090 held-out 2024-25 Landsat + ECOSTRESS scenes)
+    unet_comb = [2.62, 2.91, 3.24, 3.47]
+    fno_comb = [2.46, 2.66, 2.86, 3.45]
 
     ax_res.plot(
         x,
-        unet_rmse,
+        unet_comb,
         "-^",
         color=PALETTE["thermal_2w"],
         lw=2.0,
         ms=6.5,
-        label="UNet2d (44k params · +66% drift)",
+        label="UNet2d Fused (44k params · degrades to 3.47°C)",
     )
     ax_res.plot(
         x,
-        fno_rmse,
+        fno_comb,
         "-s",
         color=PALETTE["thermal_1w"],
         lw=2.0,
         ms=6.0,
-        label="FNO2d (157k params · +52% drift)",
+        label="FNO2d Fused (157k params · degrades to 3.45°C)",
     )
     ax_res.plot(
         x,
-        ridge_rmse,
-        "--d",
-        color=PALETTE["muted"],
-        lw=1.7,
-        ms=5.5,
-        label="91 Per-Lake Ridge Models",
-    )
-    ax_res.plot(
-        x,
-        geo_rmse,
+        tpo_comb,
         "-o",
         color=PALETTE["ml_teal"],
-        lw=2.8,
+        lw=2.7,
         ms=7.5,
-        label="GeoThermalOperator (27.7k params · FLAT)",
+        label="ThermalPondOperator v2 — Combined 24h (1,090 scenes)",
     )
-    ax_res.fill_between(x, geo_rmse, unet_rmse, color=PALETTE["ml_light"], alpha=0.18)
+    ax_res.plot(
+        x,
+        tpo_ls,
+        "--d",
+        color=PALETTE["baseline"],
+        lw=2.0,
+        ms=6.0,
+        label="ThermalPondOperator v2 — Landsat Daytime (676 scenes)",
+    )
+    ax_res.fill_between(x, tpo_comb, unet_comb, color=PALETTE["ml_light"], alpha=0.18)
 
-    for xi, val in zip(x, geo_rmse):
+    for xi, val in zip(x, tpo_comb):
         ax_res.text(
             xi,
-            val - 0.16,
+            val - 0.14,
             f"{val:.2f}°C",
             ha="center",
             va="top",
-            fontsize=8.4,
+            fontsize=8.2,
             fontweight="bold",
             color=PALETTE["ml_teal"],
         )
+    for xi, val in zip(x, tpo_ls):
+        ax_res.text(
+            xi,
+            val - 0.13,
+            f"{val:.2f}°C",
+            ha="center",
+            va="top",
+            fontsize=7.9,
+            fontweight="bold",
+            color=PALETTE["baseline"],
+        )
     ax_res.text(
-        3, 3.30, "3.22°C", ha="center", fontsize=8.2, fontweight="bold", color=PALETTE["thermal_2w"]
-    )
-    ax_res.text(
-        3, 2.80, "2.72°C", ha="center", fontsize=8.2, fontweight="bold", color=PALETTE["thermal_1w"]
+        3, 3.55, "3.47°C", ha="center", fontsize=8.2, fontweight="bold", color=PALETTE["thermal_2w"]
     )
 
     ax_res.set_xticks(x)
     ax_res.set_xticklabels(res_labels, fontsize=8.6)
-    ax_res.set_ylim(1.3, 3.65)
+    ax_res.set_ylim(1.25, 3.90)
     ax_res.set_ylabel("2024–25 Water RMSE [°C]")
     ax_res.set_title(
-        "D. Zero-Shot Resolution Transfer Down to MOSART-WM 8×8 Scale (91 Lakes, 674 Scenes)"
+        "D. Zero-Shot Resolution Transfer to MOSART 8×8 Scale (Exp G: Landsat + ECOSTRESS)"
     )
     ax_res.grid(True, alpha=0.5)
-    ax_res.legend(loc="upper left", fontsize=8.0)
+    ax_res.legend(loc="upper left", fontsize=7.6)
 
     # Bottom Right: The Rankine Condenser Efficiency Cliff (15 -> 42 C)
     ax_rk = fig.add_subplot(gs_bot[0, 1])
     t_grid = np.linspace(15.0, 42.0, 271)
-    pen_pct = []
     deliv_pct = []
     for t in t_grid:
-        _, _, pen, deliv, _, _, _, tripped = rankine_condenser_dispatch_scalar(
+        _, _, _, deliv, _, _, _, _ = rankine_condenser_dispatch_scalar(
             float(t), 100.0, 1.0, 20.0, 0.34, 10.0, 3.0, 0.014, 0.004, 40.0, True
         )
-        pen_pct.append(100.0 if tripped else pen)
         deliv_pct.append(deliv)
-    pen_pct = np.array(pen_pct)
     deliv_pct = np.array(deliv_pct)
 
     ax_rk.plot(
@@ -994,14 +683,14 @@ def _plot_act3_subgrid_geothermal(
         29.0,
         color=PALETTE["baseline_light"],
         alpha=0.25,
-        label="River-Makeup Temp Proxy (Misses >60% Derate)",
+        label="Ambient Water Temp Proxy (Misses >60% Derate)",
     )
     ax_rk.axvspan(
         34.0,
         39.8,
         color=PALETTE["thermal_1w"],
         alpha=0.20,
-        label="Closed RC Pond Summer Intake (GeoThermalOp)",
+        label="Closed RC Pond Summer Intake (ThermalPondOp)",
     )
     ax_rk.axvline(40.0, color=PALETTE["thermal_trip"], ls="--", lw=1.8)
     ax_rk.annotate(
@@ -1035,12 +724,12 @@ def _plot_act3_subgrid_geothermal(
     plt.close(fig)
 
 
-def _plot_act4_conus_feedback(
+def _plot_act3_conus_feedback(
     out_path: Path,
     run_without: dict[str, Any],
     scenario_runs: list[tuple[str, dict[str, Any]]],
 ) -> dict[str, Any]:
-    """Act 4: Four-scenario CONUS heatwave+drought escalation, RC vs OC divide, & two-way evap feedback."""
+    """Act 3: Four-scenario CONUS heatwave+drought escalation, RC vs OC divide, & two-way evap feedback."""
     fig = plt.figure(figsize=(15.5, 9.0), dpi=240)
     gs = GridSpec(
         2,
@@ -1057,7 +746,7 @@ def _plot_act4_conus_feedback(
     fig.text(
         0.05,
         0.960,
-        "ACT 4 · TWO-WAY WATER–ENERGY FEEDBACK ACROSS CONUS",
+        "ACT 3 · TWO-WAY WATER–ENERGY FEEDBACK ACROSS CONUS",
         fontsize=9.5,
         fontweight="bold",
         color=PALETTE["thermal_2w"],
@@ -1074,8 +763,8 @@ def _plot_act4_conus_feedback(
     fig.text(
         0.05,
         0.888,
-        "Full-CONUS two-way coupled mosartwmpy escalation: Without Thermal reports 0 GW / 0 m³/s across all 4 regimes while coupled physics uncovers structural RC risk & basin water depletion",
-        fontsize=9.3,
+        "Full-CONUS two-way coupled mosartwmpy.thermal_pond escalation: Without Thermal Pond reports 0 GW / 0 m³/s across all 4 regimes while coupled physics uncovers structural RC risk",
+        fontsize=9.2,
         color=PALETTE["muted"],
     )
 
@@ -1145,7 +834,7 @@ def _plot_act4_conus_feedback(
     ax1.set_xticklabels(labels, fontsize=8.3)
     ax1.set_ylim(0, max(totals) * 1.24 + 2.0)
     ax1.set_ylabel("CONUS Capacity Lost [GW]")
-    ax1.set_title("A. Compound Heatwave + Drought Fleet Losses (Without Thermal = 0 GW)")
+    ax1.set_title("A. Compound Heatwave + Drought Fleet Losses (Without = 0 GW)")
     ax1.grid(True, axis="y", alpha=0.5)
     ax1.legend(loc="upper left", fontsize=7.9)
 
@@ -1271,7 +960,6 @@ def _plot_act4_conus_feedback(
     ax4.set_title("D. Top 12 Most Thermally Vulnerable Active CONUS Complexes")
     ax4.grid(True, axis="x", alpha=0.5)
 
-    # Total two-way storage depletion vs baseline
     dv_mcm = (
         float(
             np.nansum(run_without["channel_storage"] - severe_res["channel_storage"])
@@ -1299,7 +987,7 @@ def _plot_scorecard(
     run_numba_2w: dict[str, Any],
     run_ml_2w: dict[str, Any],
 ) -> dict[str, float]:
-    """Synthesis Figure 5: Executive With-vs-Without Scorecard & CONUS Wall-Time Parity."""
+    """Synthesis Figure 4: Executive With-vs-Without Scorecard & CONUS Wall-Time Parity."""
     fig = plt.figure(figsize=(15.5, 6.8), dpi=240)
     gs = GridSpec(
         1, 2, width_ratios=[1.62, 1.0], wspace=0.18, left=0.03, right=0.96, top=0.82, bottom=0.10
@@ -1308,29 +996,28 @@ def _plot_scorecard(
     fig.text(
         0.03,
         0.952,
-        "EXECUTIVE SYNTHESIS · WITH VS. WITHOUT THERMAL MODELS",
+        "EXECUTIVE SYNTHESIS · WITH VS. WITHOUT MOSARTWMPY.THERMAL_POND",
         fontsize=9.5,
         fontweight="bold",
         color=PALETTE["ink"],
     )
     fig.suptitle(
-        "Integration Scorecard: Capabilities Unlocked, Observational Fidelity & Wall-Time Parity",
+        "Integration Scorecard: Cooling-Pond Fidelity, Two-Way Coupling & Wall-Time Parity",
         x=0.03,
         y=0.922,
         ha="left",
-        fontsize=15.0,
+        fontsize=14.8,
         fontweight="bold",
         color=PALETTE["ink"],
     )
     fig.text(
         0.03,
         0.864,
-        "Measured live on the 80,053-cell CONUS 1/8° NLDAS grid (1,859 GRanD reservoirs, 84 active thermoelectric cooling-pond complexes, 97.8 GW)",
+        "Measured live on the 80,053-cell CONUS 1/8° NLDAS grid (1,859 GRanD reservoirs, 84 active cooling-pond complexes, 97.8 GW; pond-only scope)",
         fontsize=9.5,
         color=PALETTE["muted"],
     )
 
-    # Left Panel: Clean structured comparison table
     ax_tbl = fig.add_subplot(gs[0, 0])
     ax_tbl.axis("off")
 
@@ -1342,28 +1029,28 @@ def _plot_scorecard(
 
     columns = [
         "Evaluation Dimension",
-        "Without Thermal\n(v1.0.0 Baseline)",
-        "With Thermal\n(Numba 2-Way Core)",
-        "With Thermal + [thermal]\n(GeoThermalOp + GNO)",
+        "Without thermal_pond\n(v1.0.0 Baseline)",
+        "With thermal_pond\n(Numba First-Law Core)",
+        "With thermal_pond + [thermal]\n(ThermalPondOperator v2)",
     ]
     rows = [
         [
-            "Hydrology Parity (heat=off)",
+            "Hydrology Parity (off)",
             "Bit-identical ref",
             "Bit-identical (rtol 1e-9)",
             "Bit-identical (rtol 1e-9)",
         ],
         [
-            "River Routing (80k cells)",
-            "Not modeled",
-            "DAG Exp-Euler + GRanD",
-            "DAG + Illinois GNO (0.56°C)",
-        ],
-        [
-            "Sub-Grid Ponds (84 cx)",
+            "Cooling-Pond Physics",
             "Not modeled",
             "Transient Ryan-Harleman",
-            "27.7k GeoThermalOp (1.81°C)",
+            "28.1k Diurnal Operator (8×8)",
+        ],
+        [
+            "2024–25 Satellite RMSE",
+            "N/A",
+            "1D Bulk Anchor Only",
+            "1.74/1.83°C LS · 2.40/2.50°C 24h",
         ],
         [
             "Severe +4°C Loss Exposed",
@@ -1392,10 +1079,10 @@ def _plot_scorecard(
         colLabels=columns,
         loc="center",
         cellLoc="center",
-        colWidths=[0.30, 0.20, 0.24, 0.26],
+        colWidths=[0.29, 0.20, 0.24, 0.27],
     )
     tbl.auto_set_font_size(False)
-    tbl.set_fontsize(8.1)
+    tbl.set_fontsize(8.0)
     tbl.scale(1.0, 2.08)
 
     for (r, c), cell in tbl.get_celld().items():
@@ -1403,7 +1090,7 @@ def _plot_scorecard(
         cell.set_linewidth(0.8)
         if r == 0:
             cell.set_facecolor(PALETTE["ink"])
-            cell.set_text_props(color="#FFFFFF", fontweight="bold", fontsize=8.2)
+            cell.set_text_props(color="#FFFFFF", fontweight="bold", fontsize=8.1)
         else:
             if c == 0:
                 cell.set_facecolor("#F1F5F9")
@@ -1425,12 +1112,11 @@ def _plot_scorecard(
                     fontweight="bold" if r in (2, 3, 4) else "normal",
                 )
 
-    # Right Panel: Live CONUS Wall-Time Comparison Bar Chart
     ax_perf = fig.add_subplot(gs[0, 1])
     perf_labels = [
-        "Without Thermal\n(v1.0.0 Baseline)",
-        "With Thermal\n(Numba 2-Way Core)",
-        "With Thermal +\nGeoThermalOp + GNO",
+        "Without\nthermal_pond",
+        "Numba 2-Way\nFirst-Law Core",
+        "ThermalPondOp v2\n(8×8 Diurnal)",
     ]
     perf_vals = [t_base, t_numba, t_ml]
     perf_cols = [PALETTE["baseline"], PALETTE["thermal_1w"], PALETTE["ml_teal"]]
@@ -1477,77 +1163,70 @@ def _plot_scorecard(
 
 
 def _write_storyline_report(report_path: Path, fig_rel_dir: str, metrics: dict[str, Any]) -> None:
-    """Write ``docs/THERMAL_STORYLINE.md`` embedding all 5 figures and verified metrics."""
+    """Write ``docs/THERMAL_STORYLINE.md`` embedding all 4 figures and verified metrics."""
     s_sev = metrics["severe_summary"]
-    act2 = metrics["act2"]
-    act4 = metrics["act4"]
+    s_ml = metrics["ml_severe_summary"]
+    act3 = metrics["act3"]
     perf = metrics["perf"]
 
-    md = f"""# Storyline Report: Integrating U.S. Thermal Models with `mosartwmpy`
+    md = f"""# Storyline Report: Integrating `ThermalPondOperator` with `mosartwmpy`
 
-> **Branch:** `feat/thermal-integration`  
-> **Domain:** Full CONUS `1/8°` NLDAS river network (`80,053` active cells, `1,859` GRanD reservoirs) coupled with **84 active U.S. cooling-pond complexes (88 plants, 97.8 GW)** and the **83 km Upper Illinois River cascade**.  
+> **Extension:** `mosartwmpy.thermal_pond` (branch `feat/thermal-integration`)  
+> **Scope:** Cooling-pond thermodynamics, Rankine condenser dispatch, two-way forced evaporation feedback, and the pretrained `ThermalPondOperator` v2 diurnal neural operator (river temperature routing is intentionally excluded).  
+> **Domain:** Full CONUS `1/8°` NLDAS river network (`80,053` active cells, `1,859` GRanD reservoirs) coupled with **84 active U.S. cooling-pond complexes (88 plants, 97.8 GW)**.  
 > **Reproduce:** `MPLBACKEND=Agg python scripts/generate_thermal_storyline.py --output-dir docs/figures --report-path docs/THERMAL_STORYLINE.md`
 
 ---
 
 ## Act 1 — The Invisible Stress: What Hydrology-Only `mosartwmpy` Misses
 
-When `heat.enabled: false` (`mosartwmpy v1.0.0` baseline), the model routes river discharge and regulates GRanD reservoirs with high fidelity — but remains completely blind to water temperature, cooling-pond thermal loading, Rankine condenser backpressure losses, thermal safety trips, and forced thermoelectric evaporation.
+When `thermal_pond.enabled: false` (`mosartwmpy v1.0.0` baseline), the model routes river discharge and regulates GRanD reservoirs with high fidelity — but remains completely blind to cooling-pond thermal loading, sub-grid condenser intake temperatures, Rankine backpressure derating, `40 °C` thermal safety trips, and forced thermoelectric evaporation.
 
-Enabling `mosartwmpy.heat` under a Severe Compound Heatwave + Drought (`+4 °C` air, `−15%` wind, `−25%` runoff) immediately exposes **`{s_sev['total_derate_gw']:.2f} GW`** (`{100.0 * s_sev['total_derate_gw'] / s_sev['total_rated_gw']:.1f}%` of the 97.8 GW fleet) of hidden capacity loss, **`{s_sev['n_tripped']}` stations (`{s_sev['tripped_gw']:.2f} GW`)** crossing the `40 °C` thermal safety trip limit, **`{s_sev['n_intake_ge_35c']}` complexes** exceeding `35 °C` intake temperatures, and **`{s_sev['total_evap_m3s'] + s_sev['total_water_deficit_m3s']:.1f} m³/s`** of consumptive evaporative water loss.
+Enabling `mosartwmpy.thermal_pond` under a Severe Compound Heatwave + Drought (`+4 °C` air, `−15%` wind, `−25%` runoff) immediately exposes **`{s_sev['total_derate_gw']:.2f} GW`** (`{100.0 * s_sev['total_derate_gw'] / s_sev['total_rated_gw']:.1f}%` of the 97.8 GW fleet) of hidden capacity loss, **`{s_sev['n_tripped']}` complexes (`{s_sev['tripped_gw']:.2f} GW`)** crossing the `40 °C` thermal safety trip limit, **`{s_sev['n_intake_ge_35c']}` complexes** exceeding `35 °C` intake temperatures, and **`{s_sev['total_evap_m3s'] + s_sev['total_water_deficit_m3s']:.1f} m³/s`** of consumptive evaporative water loss.
 
 ![Act 1: What Hydrology-Only MOSART-WM Misses]({fig_rel_dir}/storyline_01_blind_spot.png)
 
 ---
 
-## Act 2 — Down the River Cascade: Upper Illinois Plumes & USGS Validation
+## Act 2 — Inside One MOSART Cell: Sub-Grid 2D Plumes (`ThermalPondOperator` v2) & The Rankine Cliff
 
-Zooming into the **83 km Upper Illinois River corridor** (`Des Plaines + Kankakee → Dresden Nuclear [1,797 MW] → Seneca → LaSalle Nuclear Blowdown [2,264 MW] → Starved Rock`), coupling `mosartwmpy` with `thermal`'s river heat router and pretrained `RiverThermalGNO` reproduces real Summer 2024 USGS gauge temperatures to **`0.56 °C` RMSE ($R^2 = 0.997$) at Seneca** and **`0.70 °C` RMSE ($R^2 = 0.995$) at Starved Rock**.
+A single `1/8°` (~12 km) MOSART-WM grid cell encloses an entire cooling lake — where warm condenser outfalls (`p95`) and baffled cool-end intakes (`p15`) can differ by `5–11 °C`. Embedding `thermal`'s **28,064-parameter `ThermalPondOperator` v2** (trained on **2,882 fused Landsat 8/9 + NASA/JPL ECOSTRESS Collection 2 diurnal scenes**, 40-dim forcing) at **`8×8` sub-grid scale** retains:
 
-- **Without Thermal:** Zero temperature state (`0 °C` visibility).
-- **With Thermal (Ambient Only):** Dresden reach sits at **`{act2['dresden_temp_ambient_c']:.1f} °C`**.
-- **With Thermal (+ Coupled Plants):** Dresden helper-cycle waste heat elevates the river to **`{act2['dresden_temp_plants_base_c']:.1f} °C`** (`+{act2['dresden_temp_plants_base_c'] - act2['dresden_temp_ambient_c']:.2f} °C` step-up, closely tracking the observed `+{act2['summer_2024_obs_mean_plume_c']:.2f} °C` Summer 2024 USGS plume).
-- **Compound Heatwave + Drought (`+4 °C`, `−40%` runoff):** Reduced dilution flow amplifies the Dresden reach to **`{act2['dresden_temp_plants_drought_c']:.1f} °C`**, driving coupled condenser backpressure and summer baseload derating (peaking at **`{act2['summer_2024_dresden_peak_derate_mw']:.1f} MWe`** even in historical Summer 2024).
+- **Landsat daytime (676 held-out 2024–25 scenes):** `1.74 °C` (`64×64`) → **`1.83 °C` (`8×8`)** RMSE
+- **ECOSTRESS 24h diurnal (414 held-out 2024–25 scenes):** `3.18 °C` (`64×64`) → **`3.30 °C` (`8×8`)** RMSE (cutting non-10:30 AM `8×8` error by `18–50%` over Landsat-only models)
+- **Combined 24h multi-sensor (1,090 scenes):** `2.40 °C` (`64×64`) → **`2.50 °C` (`8×8`)** RMSE (vs. `UNet2d` `3.47 °C` and `FNO2d` `3.45 °C` at `8×8`)
+- **In-situ EIA-923 intake thermometers (620 scene-months at `8×8`):** `3.30 °C` MAE, $r = 0.821$, bias `−0.26 °C`
 
-![Act 2: Upper Illinois River Thermal Cascade & Validation]({fig_rel_dir}/storyline_02_illinois_cascade.png)
+Resolving sub-grid pond intake temperatures is essential because the Rankine condenser efficiency curve steepens sharply above `30 °C` and hits a hard **`40 °C` Ultimate Heat Sink safety trip cliff** — using ambient water temperatures (`24–29 °C`) misses over 60% of true closed-pond summer derating. Under Severe `+4 °C / −25% Q`, the coupled `ThermalPondOperator` v2 run predicts **`{s_ml['total_derate_gw']:.2f} GW`** lost (`{s_ml['n_tripped']}` trips, mean hotspot `{s_ml['mean_hotspot_temp_c']:.1f} °C`).
 
----
-
-## Act 3 — Inside One MOSART Cell: Sub-Grid 2D Plumes (`GeoThermalOperator`) & The Rankine Cliff
-
-A single `1/8°` (~12 km) MOSART-WM grid cell encloses an entire cooling lake — where warm condenser outfalls (`p95`) and baffled cool-end intakes (`p15`) can differ by `5–11 °C`. Embedding `thermal`'s **27,704-parameter `GeoThermalOperator`** at **`8×8` sub-grid scale** retains **`1.79 °C` (`64×64`) → `1.81 °C` (`8×8`)** held-out 2024–2025 CONUS accuracy (whereas `UNet2d` degrades `+66%` to `3.22 °C` and `FNO2d` degrades `+52%` to `2.72 °C`).
-
-Resolving sub-grid pond intake temperatures is essential because the Rankine condenser efficiency curve steepens sharply above `30 °C` and hits a hard **`40 °C` Ultimate Heat Sink safety trip cliff** — using cool river-makeup temperatures (`24–29 °C`) misses over 60% of true closed-pond summer derating.
-
-![Act 3: Sub-Grid 2D Pond Plumes and the Rankine Cliff]({fig_rel_dir}/storyline_03_subgrid_geothermal.png)
+![Act 2: Sub-Grid 2D Pond Plumes and the Rankine Cliff]({fig_rel_dir}/storyline_02_subgrid_thermal_pond_operator.png)
 
 ---
 
-## Act 4 — Two-Way Water–Energy Feedback: Compound Heatwave + Drought Across CONUS
+## Act 3 — Two-Way Water–Energy Feedback: Compound Heatwave + Drought Across CONUS
 
 Running four escalating full-CONUS two-way coupled scenarios reveals both **electric-grid vulnerability** and **hydrologic water-balance depletion**:
 
-| Compound Scenario | Fleet Capacity Lost (GW) | Tripped Complexes (≥40 °C) | Without Thermal (`v1.0.0`) |
+| Compound Scenario | Fleet Capacity Lost (GW) | Tripped Complexes (≥40 °C) | Without `thermal_pond` (`v1.0.0`) |
 |---|---:|---:|---:|
-{chr(10).join(f"| **{lbl.replace(chr(10), ' ')}** | **{gw:.2f} GW** | {act4['scenario_trips'][lbl]} | 0.00 GW (unmodeled) |" for lbl, gw in act4['scenario_totals_gw'].items())}
+{chr(10).join(f"| **{lbl.replace(chr(10), ' ')}** | **{gw:.2f} GW** | {act3['scenario_trips'][lbl]} | 0.00 GW (unmodeled) |" for lbl, gw in act3['scenario_totals_gw'].items())}
 
-- **Structural Cooling Divide (`+4 °C / −25% Q`):** Closed recirculating ponds (`RC`, 65.1 GW) suffer **`{act4['severe_rc_loss_pct']:.1f}%`** capacity loss vs. **`{act4['severe_oc_loss_pct']:.1f}%`** for once-through flushed ponds (`OC`, 28.5 GW) — a **`{act4['severe_rc_vs_oc_ratio']:.1f}×`** higher fractional vulnerability.
-- **Two-Way Hydrologic Feedback:** Deducting forced thermoelectric evaporation (**`{act4['severe_total_evap_m3s']:.1f} m³/s`** fleet-wide) directly from MOSART-WM channel and reservoir storage preserves exact cell-by-cell water mass conservation (`rtol = 1e-12`) while quantifying regional consumptive water stress across the South/Gulf, Southeast, and Midwest/Ohio Valley.
+- **Structural Cooling Divide (`+4 °C / −25% Q`):** Closed recirculating ponds (`RC`, 65.1 GW) suffer **`{act3['severe_rc_loss_pct']:.1f}%`** capacity loss vs. **`{act3['severe_oc_loss_pct']:.1f}%`** for once-through flushed ponds (`OC`, 28.5 GW) — a **`{act3['severe_rc_vs_oc_ratio']:.1f}×`** higher fractional vulnerability.
+- **Two-Way Hydrologic Feedback:** Deducting forced thermoelectric evaporation (**`{act3['severe_total_evap_m3s']:.1f} m³/s`** fleet-wide) directly from MOSART-WM channel and GRanD reservoir storage preserves exact cell-by-cell water mass conservation (`rtol = 1e-12`) while quantifying regional consumptive water stress across the South/Gulf, Southeast, and Midwest/Ohio Valley.
 
-![Act 4: CONUS Heatwave+Drought Escalation & Two-Way Feedback]({fig_rel_dir}/storyline_04_conus_feedback_story.png)
+![Act 3: CONUS Heatwave+Drought Escalation & Two-Way Feedback]({fig_rel_dir}/storyline_03_conus_feedback_story.png)
 
 ---
 
 ## Executive Synthesis — With vs. Without Scorecard & Wall-Time Parity
 
-On the full **80,053-cell CONUS grid**, enabling the entire thermal & thermoelectric modeling stack adds virtually zero wall-time penalty:
+On the full **80,053-cell CONUS grid**, enabling `mosartwmpy.thermal_pond` adds virtually zero wall-time penalty:
 
-- **Without Thermal (`heat.enabled: false`, bit-identical `v1.0.0`):** **`{perf['ms_without_thermal']:.1f} ms/step`**
-- **With Thermal — Numba 2-Way Core:** **`{perf['ms_with_thermal_numba']:.1f} ms/step`** (`{(perf['ms_with_thermal_numba']/perf['ms_without_thermal']-1)*100:+.1f}%` vs. baseline)
-- **With Thermal — Full `GeoThermalOperator` (77 ponds @ 8×8) + `RiverThermalGNO`:** **`{perf['ms_with_thermal_ml']:.1f} ms/step`** (`{perf['ml_overhead_pct']:+.1f}%` vs. baseline)
+- **Without `thermal_pond` (`thermal_pond.enabled: false`, bit-identical `v1.0.0`):** **`{perf['ms_without_thermal']:.1f} ms/step`**
+- **With `thermal_pond` — Numba Two-Way Core (`first_law_transient`):** **`{perf['ms_with_thermal_numba']:.1f} ms/step`** (`{(perf['ms_with_thermal_numba']/perf['ms_without_thermal']-1)*100:+.1f}%` vs. baseline)
+- **With `thermal_pond` — `ThermalPondOperator` v2 Diurnal (`8×8` batched inference):** **`{perf['ms_with_thermal_ml']:.1f} ms/step`** (`{perf['ml_overhead_pct']:+.1f}%` vs. baseline)
 
-![Executive With-vs-Without Scorecard & Wall-Time Parity]({fig_rel_dir}/storyline_05_with_vs_without_scorecard.png)
+![Executive With-vs-Without Scorecard & Wall-Time Parity]({fig_rel_dir}/storyline_04_with_vs_without_scorecard.png)
 """
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(md, encoding="utf-8")
@@ -1559,22 +1238,22 @@ def generate_thermal_storyline(
     n_steps: int = 8,
     include_ml: bool = True,
 ) -> dict[str, Any]:
-    """Run all paired with-vs-without simulations and generate the 5-figure storyline + report."""
+    """Run paired with-vs-without cooling-pond simulations and generate the 4-figure storyline."""
     _apply_style()
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as tmpdir:
-        # 1. Baseline Without Thermal (timed)
+        # 1. Baseline Without Thermal Pond (timed)
         run_without = _run_conus_scenario(
             tmpdir,
-            "story_without_thermal",
+            "story_without_thermal_pond",
             {"enabled": False},
             n_steps=n_steps,
             measure_wall_time=True,
         )
 
-        # 2. Four escalating two-way CONUS compound scenarios
+        # 2. Four escalating two-way CONUS compound scenarios (Numba First-Law core)
         scen_specs = [
             ("Baseline\n(JJA p95)", 0.0, 1.00, 1.00),
             ("Moderate\n(+2°C, −10% Q)", 2.0, 0.90, 0.90),
@@ -1583,11 +1262,10 @@ def generate_thermal_storyline(
         ]
         scenario_runs: list[tuple[str, dict[str, Any]]] = []
         for idx, (lbl, dt_air, w_mult, r_mult) in enumerate(scen_specs):
-            hcfg = {
+            tp_cfg = {
                 "enabled": True,
                 "two_way_coupling": True,
                 "pond_model": "first_law_transient",
-                "river_model": "physics_ode",
                 "meteorology": {
                     "format": "complex_table",
                     "path": None,
@@ -1600,7 +1278,7 @@ def generate_thermal_storyline(
             res = _run_conus_scenario(
                 tmpdir,
                 f"story_scen_{idx}",
-                hcfg,
+                tp_cfg,
                 n_steps=n_steps,
                 measure_wall_time=(idx == 2),
             )
@@ -1608,30 +1286,15 @@ def generate_thermal_storyline(
 
         run_severe_2w = scenario_runs[2][1]
 
-        # 3. Illinois ambient-only run (fleet off) for Act 2 longitudinal contrast
-        run_il_amb = _run_conus_scenario(
-            tmpdir,
-            "story_il_ambient",
-            {
-                "enabled": True,
-                "two_way_coupling": False,
-                "meteorology": {"format": "complex_table", "path": None},
-                "fleet": {"enabled": False},
-                "output": {"write_complex_timeseries": False},
-            },
-            n_steps=n_steps,
-        )
-
-        # 4. Full ML hybrid run (GeoThermalOperator 8x8 + RiverThermalGNO) under Severe +4 C
+        # 3. ThermalPondOperator v2 diurnal run (8x8 sub-grid) under Severe +4 C / -25% Q
         if include_ml:
             run_ml = _run_conus_scenario(
                 tmpdir,
-                "story_ml_hybrid",
+                "story_thermal_pond_operator_v2",
                 {
                     "enabled": True,
                     "two_way_coupling": True,
-                    "pond_model": "geothermal_operator",
-                    "river_model": "gno_hybrid",
+                    "pond_model": "thermal_pond_operator",
                     "meteorology": {
                         "format": "complex_table",
                         "path": None,
@@ -1647,34 +1310,28 @@ def generate_thermal_storyline(
         else:
             run_ml = run_severe_2w
 
-    # Generate all 5 publication figures
+    # Generate all 4 publication figures
     f1 = output_dir / "storyline_01_blind_spot.png"
-    f2 = output_dir / "storyline_02_illinois_cascade.png"
-    f3 = output_dir / "storyline_03_subgrid_geothermal.png"
-    f4 = output_dir / "storyline_04_conus_feedback_story.png"
-    f5 = output_dir / "storyline_05_with_vs_without_scorecard.png"
+    f2 = output_dir / "storyline_02_subgrid_thermal_pond_operator.png"
+    f3 = output_dir / "storyline_03_conus_feedback_story.png"
+    f4 = output_dir / "storyline_04_with_vs_without_scorecard.png"
 
     _plot_act1_blind_spot(f1, run_without, run_severe_2w)
-    act2_metrics = _plot_act2_illinois_cascade(
-        f2, run_il_amb, scenario_runs[0][1], scenario_runs[2][1]
-    )
-    _plot_act3_subgrid_geothermal(f3, run_ml)
-    act4_metrics = _plot_act4_conus_feedback(f4, run_without, scenario_runs)
-    perf_metrics = _plot_scorecard(f5, run_without, run_severe_2w, run_ml)
+    _plot_act2_subgrid_thermal_pond_operator(f2, run_ml)
+    act3_metrics = _plot_act3_conus_feedback(f3, run_without, scenario_runs)
+    perf_metrics = _plot_scorecard(f4, run_without, run_severe_2w, run_ml)
 
     metrics = {
         "n_steps": n_steps,
-        "figures": [str(f1), str(f2), str(f3), str(f4), str(f5)],
+        "figures": [str(f1), str(f2), str(f3), str(f4)],
         "severe_summary": run_severe_2w["summary"],
         "ml_severe_summary": run_ml["summary"],
-        "act2": act2_metrics,
-        "act4": act4_metrics,
+        "act3": act3_metrics,
         "perf": perf_metrics,
     }
     metrics_path = output_dir / "storyline_metrics.json"
     metrics_path.write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
 
-    # Compute relative path from report_path.parent to output_dir
     try:
         fig_rel = str(output_dir.resolve().relative_to(report_path.parent.resolve()))
     except ValueError:

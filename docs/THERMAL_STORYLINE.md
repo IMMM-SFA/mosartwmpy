@@ -1,68 +1,61 @@
-# Storyline Report: Integrating U.S. Thermal Models with `mosartwmpy`
+# Storyline Report: Integrating `ThermalPondOperator` with `mosartwmpy`
 
-> **Branch:** `feat/thermal-integration`  
-> **Domain:** Full CONUS `1/8°` NLDAS river network (`80,053` active cells, `1,859` GRanD reservoirs) coupled with **84 active U.S. cooling-pond complexes (88 plants, 97.8 GW)** and the **83 km Upper Illinois River cascade**.  
+> **Extension:** `mosartwmpy.thermal_pond` (branch `feat/thermal-integration`)  
+> **Scope:** Cooling-pond thermodynamics, Rankine condenser dispatch, two-way forced evaporation feedback, and the pretrained `ThermalPondOperator` v2 diurnal neural operator (river temperature routing is intentionally excluded).  
+> **Domain:** Full CONUS `1/8°` NLDAS river network (`80,053` active cells, `1,859` GRanD reservoirs) coupled with **84 active U.S. cooling-pond complexes (88 plants, 97.8 GW)**.  
 > **Reproduce:** `MPLBACKEND=Agg python scripts/generate_thermal_storyline.py --output-dir docs/figures --report-path docs/THERMAL_STORYLINE.md`
 
 ---
 
 ## Act 1 — The Invisible Stress: What Hydrology-Only `mosartwmpy` Misses
 
-When `heat.enabled: false` (`mosartwmpy v1.0.0` baseline), the model routes river discharge and regulates GRanD reservoirs with high fidelity — but remains completely blind to water temperature, cooling-pond thermal loading, Rankine condenser backpressure losses, thermal safety trips, and forced thermoelectric evaporation.
+When `thermal_pond.enabled: false` (`mosartwmpy v1.0.0` baseline), the model routes river discharge and regulates GRanD reservoirs with high fidelity — but remains completely blind to cooling-pond thermal loading, sub-grid condenser intake temperatures, Rankine backpressure derating, `40 °C` thermal safety trips, and forced thermoelectric evaporation.
 
-Enabling `mosartwmpy.heat` under a Severe Compound Heatwave + Drought (`+4 °C` air, `−15%` wind, `−25%` runoff) immediately exposes **`10.86 GW`** (`11.1%` of the 97.8 GW fleet) of hidden capacity loss, **`5` stations (`5.89 GW`)** crossing the `40 °C` thermal safety trip limit, **`70` complexes** exceeding `35 °C` intake temperatures, and **`27.0 m³/s`** of consumptive evaporative water loss.
+Enabling `mosartwmpy.thermal_pond` under a Severe Compound Heatwave + Drought (`+4 °C` air, `−15%` wind, `−25%` runoff) immediately exposes **`15.59 GW`** (`15.9%` of the 97.8 GW fleet) of hidden capacity loss, **`8` complexes (`10.96 GW`)** crossing the `40 °C` thermal safety trip limit, **`67` complexes** exceeding `35 °C` intake temperatures, and **`25.5 m³/s`** of consumptive evaporative water loss.
 
 ![Act 1: What Hydrology-Only MOSART-WM Misses](figures/storyline_01_blind_spot.png)
 
 ---
 
-## Act 2 — Down the River Cascade: Upper Illinois Plumes & USGS Validation
+## Act 2 — Inside One MOSART Cell: Sub-Grid 2D Plumes (`ThermalPondOperator` v2) & The Rankine Cliff
 
-Zooming into the **83 km Upper Illinois River corridor** (`Des Plaines + Kankakee → Dresden Nuclear [1,797 MW] → Seneca → LaSalle Nuclear Blowdown [2,264 MW] → Starved Rock`), coupling `mosartwmpy` with `thermal`'s river heat router and pretrained `RiverThermalGNO` reproduces real Summer 2024 USGS gauge temperatures to **`0.56 °C` RMSE ($R^2 = 0.997$) at Seneca** and **`0.70 °C` RMSE ($R^2 = 0.995$) at Starved Rock**.
+A single `1/8°` (~12 km) MOSART-WM grid cell encloses an entire cooling lake — where warm condenser outfalls (`p95`) and baffled cool-end intakes (`p15`) can differ by `5–11 °C`. Embedding `thermal`'s **28,064-parameter `ThermalPondOperator` v2** (trained on **2,882 fused Landsat 8/9 + NASA/JPL ECOSTRESS Collection 2 diurnal scenes**, 40-dim forcing) at **`8×8` sub-grid scale** retains:
 
-- **Without Thermal:** Zero temperature state (`0 °C` visibility).
-- **With Thermal (Ambient Only):** Dresden reach sits at **`30.5 °C`**.
-- **With Thermal (+ Coupled Plants):** Dresden helper-cycle waste heat elevates the river to **`30.9 °C`** (`+0.45 °C` step-up, closely tracking the observed `+1.72 °C` Summer 2024 USGS plume).
-- **Compound Heatwave + Drought (`+4 °C`, `−40%` runoff):** Reduced dilution flow amplifies the Dresden reach to **`34.3 °C`**, driving coupled condenser backpressure and summer baseload derating (peaking at **`27.7 MWe`** even in historical Summer 2024).
+- **Landsat daytime (676 held-out 2024–25 scenes):** `1.74 °C` (`64×64`) → **`1.83 °C` (`8×8`)** RMSE
+- **ECOSTRESS 24h diurnal (414 held-out 2024–25 scenes):** `3.18 °C` (`64×64`) → **`3.30 °C` (`8×8`)** RMSE (cutting non-10:30 AM `8×8` error by `18–50%` over Landsat-only models)
+- **Combined 24h multi-sensor (1,090 scenes):** `2.40 °C` (`64×64`) → **`2.50 °C` (`8×8`)** RMSE (vs. `UNet2d` `3.47 °C` and `FNO2d` `3.45 °C` at `8×8`)
+- **In-situ EIA-923 intake thermometers (620 scene-months at `8×8`):** `3.30 °C` MAE, $r = 0.821$, bias `−0.26 °C`
 
-![Act 2: Upper Illinois River Thermal Cascade & Validation](figures/storyline_02_illinois_cascade.png)
+Resolving sub-grid pond intake temperatures is essential because the Rankine condenser efficiency curve steepens sharply above `30 °C` and hits a hard **`40 °C` Ultimate Heat Sink safety trip cliff** — using ambient water temperatures (`24–29 °C`) misses over 60% of true closed-pond summer derating. Under Severe `+4 °C / −25% Q`, the coupled `ThermalPondOperator` v2 run predicts **`11.97 GW`** lost (`6` trips, mean hotspot `38.4 °C`).
 
----
-
-## Act 3 — Inside One MOSART Cell: Sub-Grid 2D Plumes (`GeoThermalOperator`) & The Rankine Cliff
-
-A single `1/8°` (~12 km) MOSART-WM grid cell encloses an entire cooling lake — where warm condenser outfalls (`p95`) and baffled cool-end intakes (`p15`) can differ by `5–11 °C`. Embedding `thermal`'s **27,704-parameter `GeoThermalOperator`** at **`8×8` sub-grid scale** retains **`1.79 °C` (`64×64`) → `1.81 °C` (`8×8`)** held-out 2024–2025 CONUS accuracy (whereas `UNet2d` degrades `+66%` to `3.22 °C` and `FNO2d` degrades `+52%` to `2.72 °C`).
-
-Resolving sub-grid pond intake temperatures is essential because the Rankine condenser efficiency curve steepens sharply above `30 °C` and hits a hard **`40 °C` Ultimate Heat Sink safety trip cliff** — using cool river-makeup temperatures (`24–29 °C`) misses over 60% of true closed-pond summer derating.
-
-![Act 3: Sub-Grid 2D Pond Plumes and the Rankine Cliff](figures/storyline_03_subgrid_geothermal.png)
+![Act 2: Sub-Grid 2D Pond Plumes and the Rankine Cliff](figures/storyline_02_subgrid_thermal_pond_operator.png)
 
 ---
 
-## Act 4 — Two-Way Water–Energy Feedback: Compound Heatwave + Drought Across CONUS
+## Act 3 — Two-Way Water–Energy Feedback: Compound Heatwave + Drought Across CONUS
 
 Running four escalating full-CONUS two-way coupled scenarios reveals both **electric-grid vulnerability** and **hydrologic water-balance depletion**:
 
-| Compound Scenario | Fleet Capacity Lost (GW) | Tripped Complexes (≥40 °C) | Without Thermal (`v1.0.0`) |
+| Compound Scenario | Fleet Capacity Lost (GW) | Tripped Complexes (≥40 °C) | Without `thermal_pond` (`v1.0.0`) |
 |---|---:|---:|---:|
-| **Baseline (JJA p95)** | **5.97 GW** | 1 | 0.00 GW (unmodeled) |
-| **Moderate (+2°C, −10% Q)** | **7.60 GW** | 3 | 0.00 GW (unmodeled) |
-| **Severe (+4°C, −25% Q)** | **10.86 GW** | 5 | 0.00 GW (unmodeled) |
-| **Extreme (+6°C, −40% Q)** | **29.92 GW** | 16 | 0.00 GW (unmodeled) |
+| **Baseline (JJA p95)** | **4.95 GW** | 0 | 0.00 GW (unmodeled) |
+| **Moderate (+2°C, −10% Q)** | **10.53 GW** | 4 | 0.00 GW (unmodeled) |
+| **Severe (+4°C, −25% Q)** | **15.59 GW** | 8 | 0.00 GW (unmodeled) |
+| **Extreme (+6°C, −40% Q)** | **39.50 GW** | 21 | 0.00 GW (unmodeled) |
 
-- **Structural Cooling Divide (`+4 °C / −25% Q`):** Closed recirculating ponds (`RC`, 65.1 GW) suffer **`13.6%`** capacity loss vs. **`6.7%`** for once-through flushed ponds (`OC`, 28.5 GW) — a **`2.0×`** higher fractional vulnerability.
-- **Two-Way Hydrologic Feedback:** Deducting forced thermoelectric evaporation (**`27.0 m³/s`** fleet-wide) directly from MOSART-WM channel and reservoir storage preserves exact cell-by-cell water mass conservation (`rtol = 1e-12`) while quantifying regional consumptive water stress across the South/Gulf, Southeast, and Midwest/Ohio Valley.
+- **Structural Cooling Divide (`+4 °C / −25% Q`):** Closed recirculating ponds (`RC`, 65.1 GW) suffer **`20.9%`** capacity loss vs. **`6.6%`** for once-through flushed ponds (`OC`, 28.5 GW) — a **`3.2×`** higher fractional vulnerability.
+- **Two-Way Hydrologic Feedback:** Deducting forced thermoelectric evaporation (**`25.5 m³/s`** fleet-wide) directly from MOSART-WM channel and GRanD reservoir storage preserves exact cell-by-cell water mass conservation (`rtol = 1e-12`) while quantifying regional consumptive water stress across the South/Gulf, Southeast, and Midwest/Ohio Valley.
 
-![Act 4: CONUS Heatwave+Drought Escalation & Two-Way Feedback](figures/storyline_04_conus_feedback_story.png)
+![Act 3: CONUS Heatwave+Drought Escalation & Two-Way Feedback](figures/storyline_03_conus_feedback_story.png)
 
 ---
 
 ## Executive Synthesis — With vs. Without Scorecard & Wall-Time Parity
 
-On the full **80,053-cell CONUS grid**, enabling the entire thermal & thermoelectric modeling stack adds virtually zero wall-time penalty:
+On the full **80,053-cell CONUS grid**, enabling `mosartwmpy.thermal_pond` adds virtually zero wall-time penalty:
 
-- **Without Thermal (`heat.enabled: false`, bit-identical `v1.0.0`):** **`355.7 ms/step`**
-- **With Thermal — Numba 2-Way Core:** **`331.5 ms/step`** (`-6.8%` vs. baseline)
-- **With Thermal — Full `GeoThermalOperator` (77 ponds @ 8×8) + `RiverThermalGNO`:** **`352.6 ms/step`** (`-0.9%` vs. baseline)
+- **Without `thermal_pond` (`thermal_pond.enabled: false`, bit-identical `v1.0.0`):** **`315.6 ms/step`**
+- **With `thermal_pond` — Numba Two-Way Core (`first_law_transient`):** **`304.9 ms/step`** (`-3.4%` vs. baseline)
+- **With `thermal_pond` — `ThermalPondOperator` v2 Diurnal (`8×8` batched inference):** **`331.9 ms/step`** (`+5.2%` vs. baseline)
 
-![Executive With-vs-Without Scorecard & Wall-Time Parity](figures/storyline_05_with_vs_without_scorecard.png)
+![Executive With-vs-Without Scorecard & Wall-Time Parity](figures/storyline_04_with_vs_without_scorecard.png)

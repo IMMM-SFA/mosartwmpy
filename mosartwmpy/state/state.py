@@ -268,12 +268,12 @@ class State:
         if config.get('water_management.enabled', False):
             initialize_reservoir_state(self, grid, config, parameters)
 
-        if config.get('heat.enabled', False):
-            self.initialize_heat_state(grid_size)
+        if config.get('thermal_pond.enabled', False):
+            self.initialize_thermal_pond_state(grid_size)
 
-    def initialize_heat_state(self, grid_size: int) -> None:
-        """Allocate per-cell heat and thermoelectric state arrays when ``heat.enabled`` is True."""
-        # Meteorological forcing state (populated by HeatForcingLoader or BMI set_value)
+    def initialize_thermal_pond_state(self, grid_size: int) -> None:
+        """Allocate per-cell cooling-pond and thermoelectric state arrays when ``thermal_pond.enabled`` is True."""
+        # Meteorological forcing state (populated by ThermalForcingLoader or BMI set_value)
         self.air_temperature_c: np.ndarray = np.full(grid_size, 20.0, dtype=np.float64)
         self.relative_humidity_pct: np.ndarray = np.full(grid_size, 65.0, dtype=np.float64)
         self.wind_speed_ms: np.ndarray = np.full(grid_size, 3.0, dtype=np.float64)
@@ -285,14 +285,10 @@ class State:
         self.surface_heat_exchange_coeff: np.ndarray = np.full(grid_size, 25.0, dtype=np.float64)
         self.equilibrium_temperature_c: np.ndarray = np.full(grid_size, 20.0, dtype=np.float64)
 
-        # River and reservoir water temperatures [degC] and river heat injection [MWth]
-        self.channel_water_temperature_c: np.ndarray = np.full(grid_size, np.nan, dtype=np.float64)
-        self.reservoir_water_temperature_c: np.ndarray = np.full(grid_size, np.nan, dtype=np.float64)
-        self.river_heat_injection_mwth: np.ndarray = np.zeros(grid_size, dtype=np.float64)
-
         # Aggregated cell-level cooling-pond and thermoelectric power-plant diagnostics
         self.pond_bulk_temperature_c: np.ndarray = np.full(grid_size, np.nan, dtype=np.float64)
         self.pond_intake_temperature_c: np.ndarray = np.full(grid_size, np.nan, dtype=np.float64)
+        self.pond_hotspot_temperature_c: np.ndarray = np.full(grid_size, np.nan, dtype=np.float64)
         self.thermal_power_rated_mw: np.ndarray = np.zeros(grid_size, dtype=np.float64)
         self.thermal_power_delivered_mw: np.ndarray = np.zeros(grid_size, dtype=np.float64)
         self.thermal_power_derate_mw: np.ndarray = np.zeros(grid_size, dtype=np.float64)

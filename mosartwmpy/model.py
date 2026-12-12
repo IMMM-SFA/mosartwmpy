@@ -49,7 +49,7 @@ class Model(Bmi):
         self.name: str = None
         self.config = benedict()
         self.farmerABM = None
-        self.heat = None
+        self.thermal_pond = None
         self.grid = None
         self.restart = None
         self.current_time: datetime = None
@@ -173,10 +173,10 @@ class Model(Bmi):
             logging.exception('Failed to validate grid; see below for stacktrace.')
             raise e
 
-        if self.config.get('heat.enabled', False):
-            from mosartwmpy.heat.model import HeatModel
+        if self.config.get('thermal_pond.enabled', False):
+            from mosartwmpy.thermal_pond.model import ThermalPondModel
 
-            self.heat = HeatModel(self)
+            self.thermal_pond = ThermalPondModel(self)
 
         # setup output file averaging
         try:
@@ -203,8 +203,8 @@ class Model(Bmi):
                 self.state.hillslope_surface_runoff = 0.001 * self.grid.land_fraction * self.grid.area * self.state.hillslope_surface_runoff
                 self.state.hillslope_subsurface_runoff = 0.001 * self.grid.land_fraction * self.grid.area * self.state.hillslope_subsurface_runoff
                 self.state.hillslope_wetland_runoff = 0.001 * self.grid.land_fraction * self.grid.area * self.state.hillslope_wetland_runoff
-            if self.heat is not None and self.heat.runoff_multiplier != 1.0:
-                rm = self.heat.runoff_multiplier
+            if self.thermal_pond is not None and self.thermal_pond.runoff_multiplier != 1.0:
+                rm = self.thermal_pond.runoff_multiplier
                 self.state.hillslope_surface_runoff = self.state.hillslope_surface_runoff * rm
                 self.state.hillslope_subsurface_runoff = self.state.hillslope_subsurface_runoff * rm
                 self.state.hillslope_wetland_runoff = self.state.hillslope_wetland_runoff * rm
@@ -227,8 +227,8 @@ class Model(Bmi):
             # perform simulation for one timestep
             logging.debug('Solving...')
             update(self.state, self.grid, self.parameters, self.config, self.current_time)
-            if self.heat is not None:
-                self.heat.step(self.current_time)
+            if self.thermal_pond is not None:
+                self.thermal_pond.step(self.current_time)
             # advance timestep
             self.current_time += timedelta(seconds=self.config.get('simulation.timestep'))
         except Exception as e:
@@ -278,8 +278,8 @@ class Model(Bmi):
 
     def finalize(self) -> None:
         # simulation is over so free memory, write data, etc
-        if self.heat is not None:
-            self.heat.finalize()
+        if self.thermal_pond is not None:
+            self.thermal_pond.finalize()
         for handler in logging.getLogger().handlers:
             handler.close()
         logging.getLogger().handlers.clear()
@@ -327,13 +327,13 @@ class Model(Bmi):
         return f'mosartwmpy ({self.git_hash})'
 
     def _active_inputs(self):
-        if self.config.get('heat.enabled', False):
-            return IO.inputs + IO.heat_inputs
+        if self.config.get('thermal_pond.enabled', False):
+            return IO.inputs + IO.thermal_pond_inputs
         return IO.inputs
 
     def _active_outputs(self):
-        if self.config.get('heat.enabled', False):
-            return IO.outputs + IO.heat_outputs
+        if self.config.get('thermal_pond.enabled', False):
+            return IO.outputs + IO.thermal_pond_outputs
         return IO.outputs
 
     def _active_io(self):

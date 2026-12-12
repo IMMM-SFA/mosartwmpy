@@ -39,7 +39,7 @@ FUEL_DEFAULT_EFF: dict[str, float] = {
 
 
 def _default_data_path(filename: str) -> Path:
-    return Path(str(importlib.resources.files("mosartwmpy.heat.data").joinpath(filename)))
+    return Path(str(importlib.resources.files("mosartwmpy.thermal_pond.data").joinpath(filename)))
 
 
 def _build_csr_mapping(n_cells: int, cell_indices: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -175,23 +175,23 @@ def _read_table(path: Path) -> pd.DataFrame:
 def load_thermal_fleet(grid: Grid, config: Benedict) -> ThermalFleet:
     """Load the CONUS (or custom) cooling-pond fleet and snap complexes onto active grid cells."""
     n_cells = len(grid.id)
-    if not config.get("heat.fleet.enabled", True) or n_cells == 0:
+    if not config.get("thermal_pond.fleet.enabled", True) or n_cells == 0:
         return _empty_fleet(n_cells)
 
-    cx_cfg = config.get("heat.fleet.complexes_path", None)
-    pl_cfg = config.get("heat.fleet.plants_path", None)
+    cx_cfg = config.get("thermal_pond.fleet.complexes_path", None)
+    pl_cfg = config.get("thermal_pond.fleet.plants_path", None)
     cx_path = Path(cx_cfg) if cx_cfg else _default_data_path("conus_pond_complexes.csv")
     pl_path = Path(pl_cfg) if pl_cfg else _default_data_path("conus_plant_catalog.csv")
 
     cx_df = _read_table(cx_path)
     pl_df = _read_table(pl_path) if pl_path.exists() else None
 
-    include_retired = bool(config.get("heat.fleet.include_retired", False))
-    snap_to_mainstem = bool(config.get("heat.fleet.snap_to_mainstem", True))
-    snap_radius_km = float(config.get("heat.fleet.snap_radius_km", 20.0))
-    max_snap_km = float(config.get("heat.fleet.max_snap_km", 25.0))
-    min_mainstem_up = int(config.get("heat.fleet.min_mainstem_upstream_cells", 5))
-    trip_temp_c = float(config.get("heat.fleet.trip_temp_c", 40.0))
+    include_retired = bool(config.get("thermal_pond.fleet.include_retired", False))
+    snap_to_mainstem = bool(config.get("thermal_pond.fleet.snap_to_mainstem", True))
+    snap_radius_km = float(config.get("thermal_pond.fleet.snap_radius_km", 20.0))
+    max_snap_km = float(config.get("thermal_pond.fleet.max_snap_km", 25.0))
+    min_mainstem_up = int(config.get("thermal_pond.fleet.min_mainstem_upstream_cells", 5))
+    trip_temp_c = float(config.get("thermal_pond.fleet.trip_temp_c", 40.0))
 
     if pl_df is not None and "pond_complex_id" in pl_df.columns:
         if not include_retired and "fleet_tier" in pl_df.columns:
@@ -361,7 +361,7 @@ def load_thermal_fleet(grid: Grid, config: Benedict) -> ThermalFleet:
 
     # Optional monthly operational load table
     monthly_cf: dict[tuple[str, str], float] = {}
-    ops_cfg = config.get("heat.fleet.operations_path", None)
+    ops_cfg = config.get("thermal_pond.fleet.operations_path", None)
     if ops_cfg:
         ops_df = _read_table(Path(ops_cfg))
         if {"pond_complex_id", "report_date", "capacity_factor"}.issubset(ops_df.columns):

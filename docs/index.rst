@@ -80,6 +80,21 @@ mosartwmpy documentation
 
                 API
 
+    .. grid-item-card:: Thermal Pond Extension
+        :img-top: _static/cognitive.svg
+        :class-img-top: sd-px-5, sd-py-5
+        :text-align: center
+
+        Sub-grid cooling-pond physics, ThermalPondOperator v2, and thermoelectric coupling.
+
+        +++
+        .. button-ref:: THERMAL_POND
+                :click-parent:
+                :color: primary
+                :expand:
+
+                Thermal Pond Guide
+
 .. toctree::
     :maxdepth: 1
     :hidden:
@@ -88,4 +103,7 @@ mosartwmpy documentation
     README.md
     tutorial.ipynb
     virtualenv
+    THERMAL_POND.md
+    THERMAL_STORYLINE.md
+    thermal_pond
     mosartwmpy

@@ -1,4 +1,4 @@
-"""Headless smoke test verifying the 4-act With-vs-Without storyline generator end-to-end."""
+"""Headless smoke test verifying the With-vs-Without ThermalPondOperator storyline generator."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mosartwmpy.heat.storyline import generate_thermal_storyline
+from mosartwmpy.thermal_pond.storyline import generate_thermal_storyline
 
 try:
     import thermal  # noqa: F401
@@ -17,8 +17,8 @@ except ImportError:
     HAS_THERMAL_ML = False
 
 
-class HeatStorylineTest(unittest.TestCase):
-    """Ensure all 5 storyline figures, metrics JSON, and Markdown report render cleanly."""
+class ThermalPondStorylineTest(unittest.TestCase):
+    """Ensure all 4 cooling-pond storyline figures, metrics JSON, and Markdown report render cleanly."""
 
     def test_storyline_pipeline_generates_all_figures_and_report(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -31,7 +31,7 @@ class HeatStorylineTest(unittest.TestCase):
                 include_ml=HAS_THERMAL_ML,
             )
 
-            self.assertEqual(len(metrics["figures"]), 5)
+            self.assertEqual(len(metrics["figures"]), 4)
             for fp in metrics["figures"]:
                 p = Path(fp)
                 self.assertTrue(p.exists(), f"Missing storyline figure: {p}")
@@ -41,17 +41,14 @@ class HeatStorylineTest(unittest.TestCase):
             self.assertTrue(report_path.exists())
             text = report_path.read_text(encoding="utf-8")
             self.assertIn("Act 1", text)
-            self.assertIn("Act 4", text)
+            self.assertIn("Act 3", text)
+            self.assertIn("ThermalPondOperator", text)
 
             # Physical sign sanity checks from live storyline runs
             self.assertGreater(metrics["severe_summary"]["total_derate_gw"], 5.0)
             self.assertGreater(
-                metrics["act4"]["severe_rc_loss_pct"],
-                metrics["act4"]["severe_oc_loss_pct"],
-            )
-            self.assertGreater(
-                metrics["act2"]["dresden_temp_plants_base_c"],
-                metrics["act2"]["dresden_temp_ambient_c"],
+                metrics["act3"]["severe_rc_loss_pct"],
+                metrics["act3"]["severe_oc_loss_pct"],
             )
 
 

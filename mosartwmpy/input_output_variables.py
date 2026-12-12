@@ -106,7 +106,7 @@ class IO:
         ),
     ]
 
-    heat_inputs: List[Variable] = [
+    thermal_pond_inputs: List[Variable] = [
         Variable(
             standard_name='air_temperature',
             variable='air_temperature_c',
@@ -141,17 +141,9 @@ class IO:
         ),
     ]
 
-    heat_outputs: List[Variable] = [
+    thermal_pond_outputs: List[Variable] = [
         Variable(
-            standard_name='river_water_temperature',
-            variable='channel_water_temperature_c',
-            variable_type=FLOAT,
-            variable_item_size=FLOAT64,
-            variable_class=STATE,
-            units='degC',
-        ),
-        Variable(
-            standard_name='river_equilibrium_temperature',
+            standard_name='surface_equilibrium_temperature',
             variable='equilibrium_temperature_c',
             variable_type=FLOAT,
             variable_item_size=FLOAT64,
@@ -169,6 +161,14 @@ class IO:
         Variable(
             standard_name='cooling_pond_intake_temperature',
             variable='pond_intake_temperature_c',
+            variable_type=FLOAT,
+            variable_item_size=FLOAT64,
+            variable_class=STATE,
+            units='degC',
+        ),
+        Variable(
+            standard_name='cooling_pond_hotspot_temperature',
+            variable='pond_hotspot_temperature_c',
             variable_type=FLOAT,
             variable_item_size=FLOAT64,
             variable_class=STATE,

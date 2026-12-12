@@ -1,4 +1,4 @@
-"""Unit tests for CONUS thermal fleet snapping and meteorological forcing loaders."""
+"""Unit tests for CONUS cooling-pond fleet snapping and meteorological forcing loaders."""
 
 from __future__ import annotations
 
@@ -13,12 +13,12 @@ import xarray as xr
 
 from mosartwmpy.config.config import get_config
 from mosartwmpy.grid.grid import Grid
-from mosartwmpy.heat.fleet import load_thermal_fleet
-from mosartwmpy.heat.forcing import HeatForcingLoader
 from mosartwmpy.state.state import State
+from mosartwmpy.thermal_pond.fleet import load_thermal_fleet
+from mosartwmpy.thermal_pond.forcing import ThermalForcingLoader
 
 
-class HeatFleetAndForcingTest(unittest.TestCase):
+class ThermalPondFleetAndForcingTest(unittest.TestCase):
     """Tests for many-to-one CONUS fleet snapping, subdomain filtering, and forcing modes."""
 
     TESTS = importlib.resources.files("mosartwmpy").joinpath("tests")
@@ -37,8 +37,8 @@ class HeatFleetAndForcingTest(unittest.TestCase):
 
     def test_conus_fleet_snapping_and_many_to_one_aggregation(self):
         cfg = get_config(None)
-        cfg["heat.enabled"] = True
-        cfg["heat.fleet.include_retired"] = False
+        cfg["thermal_pond.enabled"] = True
+        cfg["thermal_pond.fleet.include_retired"] = False
         fleet = load_thermal_fleet(self.grid, cfg)
 
         # 84 active complexes covering 88 active plants (~97.8 GW)
@@ -67,7 +67,7 @@ class HeatFleetAndForcingTest(unittest.TestCase):
         )
 
         # Including retired plants yields all 94 complexes (~104.6 GW)
-        cfg["heat.fleet.include_retired"] = True
+        cfg["thermal_pond.fleet.include_retired"] = True
         fleet_all = load_thermal_fleet(self.grid, cfg)
         self.assertEqual(fleet_all.n_complexes, 94)
 
@@ -77,26 +77,26 @@ class HeatFleetAndForcingTest(unittest.TestCase):
 
         # 1. Constant mode + climate perturbation
         cfg = get_config(None)
-        cfg["heat.enabled"] = True
-        cfg["heat.meteorology.format"] = "constant"
-        cfg["heat.meteorology.constant_values.air_temperature_c"] = 30.0
-        cfg["heat.meteorology.constant_values.wind_speed_ms"] = 4.0
-        cfg["heat.meteorology.delta_air_temp_c"] = 4.0
-        cfg["heat.meteorology.wind_multiplier"] = 0.85
+        cfg["thermal_pond.enabled"] = True
+        cfg["thermal_pond.meteorology.format"] = "constant"
+        cfg["thermal_pond.meteorology.constant_values.air_temperature_c"] = 30.0
+        cfg["thermal_pond.meteorology.constant_values.wind_speed_ms"] = 4.0
+        cfg["thermal_pond.meteorology.delta_air_temp_c"] = 4.0
+        cfg["thermal_pond.meteorology.wind_multiplier"] = 0.85
 
         state = State(empty=True)
-        state.initialize_heat_state(n_active)
-        loader = HeatForcingLoader(self.grid, cfg, self.mask)
+        state.initialize_thermal_pond_state(n_active)
+        loader = ThermalForcingLoader(self.grid, cfg, self.mask)
         loader.load(state, t0)
         np.testing.assert_allclose(state.air_temperature_c, 34.0)
         np.testing.assert_allclose(state.wind_speed_ms, 3.4)
 
         # 2. Bundled CONUS JJA p95 heatwave complex_table mode
         cfg2 = get_config(None)
-        cfg2["heat.enabled"] = True
-        cfg2["heat.meteorology.format"] = "complex_table"
-        cfg2["heat.meteorology.path"] = None
-        loader2 = HeatForcingLoader(self.grid, cfg2, self.mask)
+        cfg2["thermal_pond.enabled"] = True
+        cfg2["thermal_pond.meteorology.format"] = "complex_table"
+        cfg2["thermal_pond.meteorology.path"] = None
+        loader2 = ThermalForcingLoader(self.grid, cfg2, self.mask)
         loader2.load(state, t0)
         self.assertTrue(np.all(np.isfinite(state.air_temperature_c)))
         self.assertGreater(float(state.air_temperature_c.mean()), 22.0)
@@ -125,10 +125,10 @@ class HeatFleetAndForcingTest(unittest.TestCase):
             ds.to_netcdf(nc_path)
 
             cfg3 = get_config(None)
-            cfg3["heat.enabled"] = True
-            cfg3["heat.meteorology.format"] = "netcdf"
-            cfg3["heat.meteorology.path"] = str(Path(tmpdir) / "met_{Y}.nc")
-            loader3 = HeatForcingLoader(self.grid, cfg3, self.mask)
+            cfg3["thermal_pond.enabled"] = True
+            cfg3["thermal_pond.meteorology.format"] = "netcdf"
+            cfg3["thermal_pond.meteorology.path"] = str(Path(tmpdir) / "met_{Y}.nc")
+            loader3 = ThermalForcingLoader(self.grid, cfg3, self.mask)
             loader3.load(state, t0)
             np.testing.assert_allclose(state.air_temperature_c, 31.0)
             np.testing.assert_allclose(state.relative_humidity_pct, 55.0)

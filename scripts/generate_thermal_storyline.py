@@ -1,16 +1,19 @@
-"""CLI runner to generate the 4-act With-vs-Without Thermal Storyline figures and report."""
+"""CLI runner to generate the 3-act With-vs-Without ThermalPondOperator storyline figures and report."""
 
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 
-from mosartwmpy.heat.storyline import generate_thermal_storyline
+from mosartwmpy.thermal_pond.storyline import generate_thermal_storyline
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Generate 5 storyline figures and Markdown report comparing mosartwmpy with and without thermal models."
+        description=(
+            "Generate 4 storyline figures and Markdown report comparing mosartwmpy "
+            "with and without mosartwmpy.thermal_pond."
+        )
     )
     parser.add_argument(
         "--output-dir",
@@ -33,7 +36,7 @@ def main() -> None:
     parser.add_argument(
         "--no-ml",
         action="store_true",
-        help="Skip optional [thermal] GeoThermalOperator / RiverThermalGNO run.",
+        help="Skip optional [thermal] ThermalPondOperator v2 run.",
     )
     args = parser.parse_args()
 

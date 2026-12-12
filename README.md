@@ -291,42 +291,39 @@ plot_variable(
 ```
 ![River network with tiles](https://github.com/IMMM-SFA/mosartwmpy/raw/main/docs/_static/river_with_tiles_1981_05.png)
 
-## heat & thermoelectric cooling
+## thermal pond & thermoelectric cooling (`mosartwmpy.thermal_pond`)
 
-`mosartwmpy.heat` optionally couples U.S. thermoelectric cooling-pond physics, Rankine condenser backpressure & safety-trip modeling, 1D river-network heat transport, and two-way forced evaporative water feedback into `mosartwmpy`:
+`mosartwmpy.thermal_pond` optionally couples U.S. thermoelectric cooling-pond thermodynamics, `ThermalPondOperator` v2 sub-grid 2D plumes, Rankine condenser backpressure & `40 °C` safety-trip modeling, and two-way forced evaporative water feedback into `mosartwmpy` (1D river water temperature routing is intentionally not implemented):
 
-- **Zero baseline regression:** `heat.enabled` defaults to `false`, preserving bit-identical hydrology and runtime parity with `mosartwmpy v1.0.0`.
-- **Layered architecture:** The core NumPy/Numba thermodynamics, cooling-pond, river-routing, and two-way evaporative feedback kernels require **no additional core dependencies**. Installing the optional `[thermal]` extra (`pip install -e ".[thermal]"`) activates pretrained neural-operator sub-grid cooling-pond plumes (`GeoThermalOperator`, 27.7k params at `8×8` MOSART scale) and the Upper Illinois `RiverThermalGNO` residual operator.
-- **Bundled CONUS fleet:** Includes the audited 94-complex / 99-plant CONUS cooling-pond catalog (`84` active complexes, `97.8 GW`) and JJA heatwave forcing climatology under `mosartwmpy/heat/data/`.
-- **Dynamic BMI coupling:** Enabling `heat.enabled: true` exposes 4 meteorological BMI inputs (`air_temperature_c`, `dew_point_temperature_c`, `wind_speed_ms`, `solar_radiation_wm2`) and 8 thermal/power BMI outputs (`channel_water_temperature_c`, `equilibrium_temperature_c`, `pond_intake_temperature_c`, `thermal_power_derate_mw`, `thermal_delivered_mw`, `thermal_evaporative_loss_m3s`, `thermal_water_deficit_m3s`, `thermal_trip_flag`).
+- **Zero baseline regression:** `thermal_pond.enabled` defaults to `false`, preserving bit-identical hydrology and runtime parity with `mosartwmpy v1.0.0`.
+- **Layered architecture:** The core NumPy/Numba thermodynamics, transient Ryan–Harleman cooling-pond, Rankine condenser, and two-way evaporative feedback kernels require **no additional core dependencies**. Installing the optional `[thermal]` extra (`pip install -e ".[thermal]"`) activates the pretrained 28,064-parameter **`ThermalPondOperator` v2** (trained on fused Landsat 8/9 + NASA/JPL ECOSTRESS Collection 2 diurnal imagery with 40-dim diurnal forcing at `8×8` MOSART sub-grid scale), selected automatically under the default `pond_model: auto`.
+- **Bundled CONUS fleet:** Includes the audited 94-complex / 99-plant CONUS cooling-pond catalog (`84` active complexes, `97.8 GW`), JJA p95 heatwave forcing climatology, `thermal_pond_conus_diurnal_v2.pt`, and `conus_pond_geometries_8x8.npz` under `mosartwmpy/thermal_pond/data/`.
+- **Dynamic BMI coupling:** Enabling `thermal_pond.enabled: true` exposes 4 meteorological BMI inputs (`air_temperature`, `relative_humidity`, `wind_speed`, `shortwave_radiation`) and 8 cooling-pond / thermoelectric BMI outputs (`surface_equilibrium_temperature`, `cooling_pond_bulk_temperature`, `cooling_pond_intake_temperature`, `cooling_pond_hotspot_temperature`, `thermoelectric_rejected_heat_flux`, `thermoelectric_power_derate`, `thermoelectric_evaporative_water_loss`, `thermoelectric_tripped_capacity`).
 
-Minimal configuration to enable two-way coupled thermal physics:
+Minimal configuration to enable two-way coupled cooling-pond modeling with `ThermalPondOperator` v2:
 
 > `config.yaml`
 > ```yaml
-> heat:
+> thermal_pond:
 >   enabled: true
 >   two_way_coupling: true
->   forcing:
->     mode: complex_table
->     air_temp_delta_c: 4.0
->     wind_speed_scale: 0.85
->   ponds:
->     enabled: true
->     backend: numba  # or geothermal_ml with `pip install .[thermal]`
->   river:
->     enabled: true
->     backend: numba  # or gno_illinois with `pip install .[thermal]`
+>   pond_model: auto  # uses ThermalPondOperator v2 when [thermal] is installed, else first_law_transient
+>   meteorology:
+>     format: complex_table
+>     path: ~         # loads bundled CONUS JJA p95 heatwave climatology
+>     delta_air_temp_c: 4.0
+>     wind_multiplier: 0.85
+>     runoff_multiplier: 0.75
 > ```
 
-To reproduce the 4-act **With vs. Without Thermal** storyline figures and narrative report:
+To reproduce the **With vs. Without `mosartwmpy.thermal_pond`** storyline figures and narrative report:
 
 ```shell
 MPLBACKEND=Agg python scripts/generate_thermal_storyline.py \
   --output-dir docs/figures --report-path docs/THERMAL_STORYLINE.md
 ```
 
-See [THERMAL_INTEGRATION_PLAN.md](THERMAL_INTEGRATION_PLAN.md) for the milestone tracker & verification matrix, and [docs/THERMAL_STORYLINE.md](docs/THERMAL_STORYLINE.md) for the full visual storyline report.
+See [docs/THERMAL_POND.md](docs/THERMAL_POND.md) for the complete architecture, configuration schema, BMI reference, and end-to-end tutorials, [docs/THERMAL_STORYLINE.md](docs/THERMAL_STORYLINE.md) for the visual storyline report, and [THERMAL_INTEGRATION_PLAN.md](THERMAL_INTEGRATION_PLAN.md) for the milestone tracker & verification matrix.
 
 ## model coupling
 

@@ -2,75 +2,71 @@
   "n_steps": 8,
   "figures": [
     "docs/figures/storyline_01_blind_spot.png",
-    "docs/figures/storyline_02_illinois_cascade.png",
-    "docs/figures/storyline_03_subgrid_geothermal.png",
-    "docs/figures/storyline_04_conus_feedback_story.png",
-    "docs/figures/storyline_05_with_vs_without_scorecard.png"
+    "docs/figures/storyline_02_subgrid_thermal_pond_operator.png",
+    "docs/figures/storyline_03_conus_feedback_story.png",
+    "docs/figures/storyline_04_with_vs_without_scorecard.png"
   ],
   "severe_summary": {
+    "pond_model_active": "first_law_transient",
     "n_complexes": 84,
     "total_rated_gw": 97.8202,
-    "total_delivered_gw": 86.96021775964053,
-    "total_derate_gw": 10.859982240359473,
+    "total_delivered_gw": 82.22912665458824,
+    "total_derate_gw": 15.591073345411754,
     "scarcity_derate_gw": 0.8847300000000001,
-    "tripped_gw": 5.8907,
-    "n_tripped": 5,
-    "n_intake_ge_35c": 70,
-    "mean_intake_temp_c": 36.88671657274331,
-    "p90_intake_temp_c": 39.93402889033917,
-    "total_q_reject_gwth": 146.84030131672318,
-    "total_q_river_gwth": 31.33636091393632,
-    "total_evap_m3s": 18.231012387005524,
-    "total_water_deficit_m3s": 8.751196356246398,
-    "max_river_temp_c": 41.82429279834336
+    "tripped_gw": 10.964799999999999,
+    "n_tripped": 8,
+    "n_intake_ge_35c": 67,
+    "mean_bulk_temp_c": 37.6485043952519,
+    "mean_intake_temp_c": 36.89741395760079,
+    "p90_intake_temp_c": 39.97763562137074,
+    "mean_hotspot_temp_c": 39.96993296668047,
+    "max_hotspot_temp_c": 45.470763022555474,
+    "total_q_reject_gwth": 136.65540396578703,
+    "total_evap_m3s": 18.051773408210646,
+    "total_water_deficit_m3s": 7.456453976674889
   },
   "ml_severe_summary": {
+    "pond_model_active": "thermal_pond_operator",
     "n_complexes": 84,
     "total_rated_gw": 97.8202,
-    "total_delivered_gw": 88.55963294611323,
-    "total_derate_gw": 9.260567053886772,
+    "total_delivered_gw": 85.84650228689335,
+    "total_derate_gw": 11.973697713106638,
     "scarcity_derate_gw": 0.8847300000000001,
-    "tripped_gw": 4.9014,
-    "n_tripped": 4,
-    "n_intake_ge_35c": 53,
-    "mean_intake_temp_c": 35.55781072986484,
-    "p90_intake_temp_c": 39.63172721862793,
-    "total_q_reject_gwth": 148.14682263818696,
-    "total_q_river_gwth": 31.26201657867777,
-    "total_evap_m3s": 18.62102419637254,
-    "total_water_deficit_m3s": 8.662414595512764,
-    "max_river_temp_c": 41.82217284009411
+    "tripped_gw": 7.552899999999999,
+    "n_tripped": 6,
+    "n_intake_ge_35c": 51,
+    "mean_bulk_temp_c": 37.94539188205955,
+    "mean_intake_temp_c": 35.64444506854887,
+    "p90_intake_temp_c": 39.69793510437012,
+    "mean_hotspot_temp_c": 38.443277871094324,
+    "max_hotspot_temp_c": 46.0,
+    "total_q_reject_gwth": 143.3739215513751,
+    "total_evap_m3s": 17.92291719779799,
+    "total_water_deficit_m3s": 8.907818059100272
   },
-  "act2": {
-    "dresden_temp_ambient_c": 30.475749090900788,
-    "dresden_temp_plants_base_c": 30.925643528477465,
-    "dresden_temp_plants_drought_c": 34.30191172478227,
-    "summer_2024_obs_mean_plume_c": 1.7167070217917677,
-    "summer_2024_dresden_peak_derate_mw": 27.745972
-  },
-  "act4": {
+  "act3": {
     "scenario_totals_gw": {
-      "Baseline\n(JJA p95)": 5.970485540381938,
-      "Moderate\n(+2\u00b0C, \u221210% Q)": 7.596654980512466,
-      "Severe\n(+4\u00b0C, \u221225% Q)": 10.859982240359473,
-      "Extreme\n(+6\u00b0C, \u221240% Q)": 29.917509121513127
+      "Baseline\n(JJA p95)": 4.952062077620741,
+      "Moderate\n(+2\u00b0C, \u221210% Q)": 10.532699299270522,
+      "Severe\n(+4\u00b0C, \u221225% Q)": 15.591073345411752,
+      "Extreme\n(+6\u00b0C, \u221240% Q)": 39.49917345523125
     },
     "scenario_trips": {
-      "Baseline\n(JJA p95)": 1,
-      "Moderate\n(+2\u00b0C, \u221210% Q)": 3,
-      "Severe\n(+4\u00b0C, \u221225% Q)": 5,
-      "Extreme\n(+6\u00b0C, \u221240% Q)": 16
+      "Baseline\n(JJA p95)": 0,
+      "Moderate\n(+2\u00b0C, \u221210% Q)": 4,
+      "Severe\n(+4\u00b0C, \u221225% Q)": 8,
+      "Extreme\n(+6\u00b0C, \u221240% Q)": 21
     },
-    "severe_rc_loss_pct": 13.582120168219799,
-    "severe_oc_loss_pct": 6.685134181275627,
-    "severe_rc_vs_oc_ratio": 2.0316899855595896,
-    "severe_total_evap_m3s": 26.982208743251924,
-    "severe_storage_delta_mcm": 250.207583415192
+    "severe_rc_loss_pct": 20.907563124376537,
+    "severe_oc_loss_pct": 6.5620704139907975,
+    "severe_rc_vs_oc_ratio": 3.186122946776087,
+    "severe_total_evap_m3s": 25.50822738488554,
+    "severe_storage_delta_mcm": 250.21945911943692
   },
   "perf": {
-    "ms_without_thermal": 355.74209733325307,
-    "ms_with_thermal_numba": 331.45920833339915,
-    "ms_with_thermal_ml": 352.5752846665758,
-    "ml_overhead_pct": -0.8901990206997223
+    "ms_without_thermal": 315.55709716243047,
+    "ms_with_thermal_numba": 304.88869450831163,
+    "ms_with_thermal_ml": 331.9235971721355,
+    "ml_overhead_pct": 5.186541566289193
   }
 }

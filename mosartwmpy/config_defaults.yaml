@@ -452,21 +452,23 @@ reservoir_stratification:
     enabled: false
 
 ###
-### Heat
+### Thermal Pond (Cooling-Pond Thermal & Thermoelectric Coupling)
 ###
-heat:
+thermal_pond:
     # flag to turn this feature on or off (false preserves bit-identical v1.0.0 baseline)
     enabled: false
     # enable two-way hydrologic feedback (forced thermoelectric evaporation deducted from
     # channel/reservoir storage and drought low-flow scarcity constraining cooling)
     two_way_coupling: true
-    # cooling-pond model backend: 'first_law_transient' (Numba core) or 'geothermal_operator' (requires [thermal])
-    pond_model: first_law_transient
-    # river thermal routing backend: 'physics_ode' (Numba core) or 'gno_hybrid' (requires [thermal])
-    river_model: physics_ode
-    # optional uniform initial water temperature [degC] for cold starts (null initializes at T_eq)
-    initial_water_temp_c: ~
-    # empirical cool-end intake offset below bulk pond median [degC] (CONUS calibrated = 1.27)
+    # cooling-pond model backend:
+    #   - 'auto': uses pretrained ThermalPondOperator (v2 diurnal Landsat+ECOSTRESS, 8x8 sub-grid)
+    #             when optional [thermal] extra is installed, else falls back cleanly to 'first_law_transient'
+    #   - 'thermal_pond_operator': strictly requires optional [thermal] extra (raises ImportError if missing)
+    #   - 'first_law_transient': pure NumPy/Numba transient Ryan-Harleman First-Law pond physics
+    pond_model: auto
+    # optional uniform initial pond bulk temperature [degC] for cold starts (null initializes at First-Law equilibrium)
+    initial_pond_temp_c: ~
+    # empirical cool-end intake offset below bulk pond median [degC] used by First-Law fallback (CONUS calibrated = 1.27)
     pond_intake_offset_c: 1.27
     # maximum fraction of local channel or active reservoir storage extractable per step for forced evap
     max_evap_storage_fraction: 0.25
@@ -478,7 +480,7 @@ heat:
         read_from_file: true
         # forcing format: 'netcdf' (2D gridded), 'complex_table' (station/complex parquet or csv), or 'constant'
         format: constant
-        # path to forcing file or directory (used when format is 'netcdf' or 'complex_table')
+        # path to forcing file or directory (used when format is 'netcdf' or 'complex_table'; null uses bundled CONUS JJA p95)
         path: ~
         latitude: lat
         longitude: lon
@@ -505,19 +507,23 @@ heat:
         plants_path: ~
         operations_path: ~
         include_retired: false
-        # snap off-stem ponds to a nearby mainstem river cell for makeup/blowdown coupling
+        # snap off-stem ponds to a nearby mainstem river cell for makeup/evaporation coupling
         snap_to_mainstem: true
         snap_radius_km: 20.0
+        max_snap_km: 25.0
         min_mainstem_upstream_cells: 5
         # thermal safety trip threshold [degC]
         trip_temp_c: 40.0
         # fixed thermal input (baseload nuclear/coal) vs load-following
         fixed_thermal_input: true
-    # optional neural-operator checkpoints (used when pond_model='geothermal_operator' or river_model='gno_hybrid')
+    # optional ThermalPondOperator neural-operator settings (used when pond_model is 'thermal_pond_operator' or 'auto')
     ml_operators:
-        geothermal_checkpoint_path: ~
+        # null loads bundled thermal_pond_conus_diurnal_v2.pt (28,064 params, Landsat 8/9 + ECOSTRESS v002)
+        checkpoint_path: ~
+        # null loads bundled conus_pond_geometries_8x8.npz (91 CONUS complexes + 4 64x64 showcases)
         pond_geometries_path: ~
-        river_gno_checkpoint_path: ~
+        # sensor calibration reference for the 40th diurnal feature ('landsat' = 0.0 unbiased bulk/intake, 'ecostress' = 1.0 skin)
+        sensor_calibration: landsat
         device: cpu
     # optional per-complex time-series summary output
     output:
