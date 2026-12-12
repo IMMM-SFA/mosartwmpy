@@ -207,3 +207,30 @@ class IO:
             units='MWe',
         ),
     ]
+
+    river_heat_outputs: List[Variable] = [
+        Variable(
+            standard_name='river_water_temperature',
+            variable='channel_water_temperature_c',
+            variable_type=FLOAT,
+            variable_item_size=FLOAT64,
+            variable_class=STATE,
+            units='degC',
+        ),
+        Variable(
+            standard_name='reservoir_water_temperature',
+            variable='reservoir_water_temperature_c',
+            variable_type=FLOAT,
+            variable_item_size=FLOAT64,
+            variable_class=STATE,
+            units='degC',
+        ),
+        Variable(
+            standard_name='river_thermal_heat_injection',
+            variable='river_heat_injection_mwth',
+            variable_type=FLOAT,
+            variable_item_size=FLOAT64,
+            variable_class=STATE,
+            units='MWth',
+        ),
+    ]

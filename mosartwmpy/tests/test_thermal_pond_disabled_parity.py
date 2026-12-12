@@ -157,6 +157,64 @@ class ThermalPondDisabledParityTest(unittest.TestCase):
             finally:
                 model.finalize()
 
+    def test_enabled_river_heat_opt_in_exposes_river_bmi_and_state(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            config = {
+                "simulation": {
+                    "name": "thermal_pond_river_heat_bmi",
+                    "start_date": datetime.date(1981, 1, 1),
+                    "end_date": datetime.date(1981, 1, 2),
+                    "output_path": tmpdir,
+                    "log_to_std_out": False,
+                    "log_to_file": False,
+                },
+                "runoff": {"path": str(self.TESTS.joinpath("runoff_1981_01_01.nc"))},
+                "water_management": {
+                    "demand": {
+                        "path": str(self.TESTS.joinpath("demand_1981_01_01.nc")),
+                        "farmer_abm": {"enabled": False},
+                    },
+                    "reservoirs": {
+                        "parameters": {"path": str(self.TESTS.joinpath("reservoirs.nc"))},
+                        "dependencies": {
+                            "path": str(self.TESTS.joinpath("dependency_database.parquet"))
+                        },
+                        "streamflow": {"path": str(self.TESTS.joinpath("mean_flow.parquet"))},
+                        "demand": {"path": str(self.TESTS.joinpath("mean_demand.parquet"))},
+                    },
+                },
+                "thermal_pond": {
+                    "enabled": True,
+                    "pond_model": "first_law_transient",
+                    "river_heat": {"enabled": True},
+                },
+            }
+            cfg_path = Path(tmpdir) / "config.yaml"
+            cfg_path.write_text(yaml.safe_dump(config))
+
+            model = Model()
+            model.initialize(str(cfg_path), grid=Grid.from_files(self.GRID_FILE))
+            try:
+                self.assertTrue(model.thermal_pond.river_heat_enabled)
+                self.assertIsNotNone(model.thermal_pond.topology)
+                self.assertEqual(
+                    model.get_input_item_count(),
+                    len(IO.inputs) + len(IO.thermal_pond_inputs),
+                )
+                self.assertEqual(
+                    model.get_output_item_count(),
+                    len(IO.outputs) + len(IO.thermal_pond_outputs) + len(IO.river_heat_outputs),
+                )
+                self.assertIn("river_water_temperature", model.get_output_var_names())
+                self.assertIn("reservoir_water_temperature", model.get_output_var_names())
+                self.assertIn("river_thermal_heat_injection", model.get_output_var_names())
+                self.assertEqual(model.get_var_units("river_water_temperature"), "degC")
+                self.assertTrue(hasattr(model.state, "channel_water_temperature_c"))
+                self.assertTrue(hasattr(model.state, "reservoir_water_temperature_c"))
+                self.assertTrue(hasattr(model.state, "river_heat_injection_mwth"))
+            finally:
+                model.finalize()
+
 
 if __name__ == "__main__":
     unittest.main()

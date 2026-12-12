@@ -269,10 +269,15 @@ class State:
             initialize_reservoir_state(self, grid, config, parameters)
 
         if config.get('thermal_pond.enabled', False):
-            self.initialize_thermal_pond_state(grid_size)
+            self.initialize_thermal_pond_state(
+                grid_size,
+                river_heat_enabled=bool(config.get('thermal_pond.river_heat.enabled', False)),
+            )
 
-    def initialize_thermal_pond_state(self, grid_size: int) -> None:
-        """Allocate per-cell cooling-pond and thermoelectric state arrays when ``thermal_pond.enabled`` is True."""
+    def initialize_thermal_pond_state(
+        self, grid_size: int, river_heat_enabled: bool = False
+    ) -> None:
+        """Allocate per-cell cooling-pond and optional river-heat state arrays."""
         # Meteorological forcing state (populated by ThermalForcingLoader or BMI set_value)
         self.air_temperature_c: np.ndarray = np.full(grid_size, 20.0, dtype=np.float64)
         self.relative_humidity_pct: np.ndarray = np.full(grid_size, 65.0, dtype=np.float64)
@@ -284,6 +289,16 @@ class State:
         self.dew_point_temperature_c: np.ndarray = np.full(grid_size, 13.0, dtype=np.float64)
         self.surface_heat_exchange_coeff: np.ndarray = np.full(grid_size, 25.0, dtype=np.float64)
         self.equilibrium_temperature_c: np.ndarray = np.full(grid_size, 20.0, dtype=np.float64)
+
+        # Optional 1D river & GRanD reservoir thermal routing state (allocated only if river_heat.enabled)
+        if river_heat_enabled:
+            self.channel_water_temperature_c: np.ndarray = np.full(
+                grid_size, np.nan, dtype=np.float64
+            )
+            self.reservoir_water_temperature_c: np.ndarray = np.full(
+                grid_size, np.nan, dtype=np.float64
+            )
+            self.river_heat_injection_mwth: np.ndarray = np.zeros(grid_size, dtype=np.float64)
 
         # Aggregated cell-level cooling-pond and thermoelectric power-plant diagnostics
         self.pond_bulk_temperature_c: np.ndarray = np.full(grid_size, np.nan, dtype=np.float64)

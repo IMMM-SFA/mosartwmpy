@@ -333,7 +333,10 @@ class Model(Bmi):
 
     def _active_outputs(self):
         if self.config.get('thermal_pond.enabled', False):
-            return IO.outputs + IO.thermal_pond_outputs
+            outputs = IO.outputs + IO.thermal_pond_outputs
+            if self.config.get('thermal_pond.river_heat.enabled', False):
+                outputs = outputs + IO.river_heat_outputs
+            return outputs
         return IO.outputs
 
     def _active_io(self):

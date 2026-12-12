@@ -91,6 +91,7 @@ def initialize_pond_temperatures_numba(
     k_s_base: np.ndarray,
     t_eq_c: np.ndarray,
     wind_ms: np.ndarray,
+    ambient_water_temp_c: np.ndarray,
     pond_area_m2: np.ndarray,
     is_once_through: np.ndarray,
     has_helper_tower: np.ndarray,
@@ -117,7 +118,7 @@ def initialize_pond_temperatures_numba(
         ks = k_s_base[ci]
         teq = t_eq_c[ci]
         w = wind_ms[ci]
-        t_amb = t_eq_c[ri] if np.isfinite(t_eq_c[ri]) else teq
+        t_amb = ambient_water_temp_c[ri] if np.isfinite(ambient_water_temp_c[ri]) else teq
 
         if is_primary_tower[k] == 1:
             t_b = t_wb + 7.0
@@ -167,6 +168,7 @@ def step_cooling_ponds_numba(
     k_s_base: np.ndarray,
     t_eq_c: np.ndarray,
     wind_ms: np.ndarray,
+    ambient_water_temp_c: np.ndarray,
     # Complex static arrays (length K)
     cell_idx: np.ndarray,
     river_cell_idx: np.ndarray,
@@ -196,6 +198,7 @@ def step_cooling_ponds_numba(
     cx_derate_mw: np.ndarray,
     cx_scarcity_derate_mw: np.ndarray,
     cx_q_reject_mwth: np.ndarray,
+    cx_q_river_mwth: np.ndarray,
     cx_evap_loss_m3s: np.ndarray,
     cx_tripped: np.ndarray,
     cx_k_s_eff: np.ndarray,
@@ -208,6 +211,7 @@ def step_cooling_ponds_numba(
     cell_derate_mw: np.ndarray,
     cell_q_reject_mwth: np.ndarray,
     cell_tripped_mw: np.ndarray,
+    cell_river_heat_mwth: np.ndarray,
     cell_evap_loss_m3s: np.ndarray,
 ) -> None:
     """Advance all cooling-pond complexes one timestep and aggregate onto active MOSART cells."""
@@ -221,6 +225,7 @@ def step_cooling_ponds_numba(
         cell_derate_mw[i] = 0.0
         cell_q_reject_mwth[i] = 0.0
         cell_tripped_mw[i] = 0.0
+        cell_river_heat_mwth[i] = 0.0
         cell_evap_loss_m3s[i] = 0.0
 
     # Temporary weight accumulators for capacity-weighted cell temperatures
@@ -238,8 +243,8 @@ def step_cooling_ponds_numba(
         ks = k_s_base[ci]
         teq = t_eq_c[ci]
         w = wind_ms[ci]
-        # Ambient makeup/flushing water temperature uses local Edinger equilibrium temperature
-        t_amb = t_eq_c[ri] if np.isfinite(t_eq_c[ri]) else teq
+        # Ambient makeup/flushing water temperature (routed river T when river_heat is enabled, else T_eq)
+        t_amb = ambient_water_temp_c[ri] if np.isfinite(ambient_water_temp_c[ri]) else teq
         q_riv = max(flow_m3s[ri], 0.0)
 
         # Coastal/bay/canal outlet cells (land_mask >= 2 or tiny channel_length) draw from
@@ -391,6 +396,7 @@ def step_cooling_ponds_numba(
         cx_derate_mw[k] = total_derate
         cx_scarcity_derate_mw[k] = scarcity_derate
         cx_q_reject_mwth[k] = q_rej
+        cx_q_river_mwth[k] = q_flushed_mwth
         cx_evap_loss_m3s[k] = evap_total
         cx_tripped[k] = tripped
         cx_k_s_eff[k] = ks_eff
@@ -407,7 +413,8 @@ def step_cooling_ponds_numba(
         cell_q_reject_mwth[ci] += q_rej
         cell_tripped_mw[ci] += tripped_mw
 
-        # Forced evaporation maps to the connected mainstem/local makeup water cell
+        # Exported blowdown/throughflow heat and forced evaporation map to connected river cell
+        cell_river_heat_mwth[ri] += q_flushed_mwth
         cell_evap_loss_m3s[ri] += evap_total
 
     for i in range(n_active):

@@ -474,6 +474,17 @@ thermal_pond:
     max_evap_storage_fraction: 0.25
     # allow drought low-flow curtailment when channel availability falls below minimum cooling flow
     water_scarcity_curtailment: true
+    # optional 1D river-network & GRanD reservoir heat transport model (off by default)
+    river_heat:
+        # false = pond-only mode (ambient flushing uses local Edinger T_eq; no river temp state/BMI)
+        # true  = activates Numba DAG advection, Edinger cooling, GRanD reservoir thermal buffering,
+        #         and upstream-to-downstream thermoelectric waste-heat plume cascading
+        enabled: false
+        # optional uniform initial river/reservoir temperature [degC] for cold starts (null initializes at T_eq)
+        initial_water_temp_c: ~
+        # physical liquid-water temperature clamps [degC]
+        min_temp_c: 0.0
+        max_temp_c: 45.0
     # meteorological forcing settings
     meteorology:
         # if false, meteorology arrays are pushed externally via BMI set_value()
