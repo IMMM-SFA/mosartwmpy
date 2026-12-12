@@ -1,7 +1,7 @@
 # Storyline Report: Integrating `ThermalPondOperator` with `mosartwmpy`
 
 > **Extension:** `mosartwmpy.thermal_pond` (branch `feat/thermal-integration`)  
-> **Scope:** Cooling-pond thermodynamics, Rankine condenser dispatch, two-way forced evaporation feedback, and the pretrained `ThermalPondOperator` v2 diurnal neural operator (river temperature routing is intentionally excluded).  
+> **Scope:** Cooling-pond thermodynamics, Rankine condenser dispatch, two-way forced evaporation feedback, and the pretrained `ThermalPondOperator` v2 diurnal neural operator in default pond-only mode (`thermal_pond.river_heat.enabled: false`; see [`docs/THERMAL_POND.md`](THERMAL_POND.md) for opt-in 1D river & GRanD reservoir heat routing).  
 > **Domain:** Full CONUS `1/8°` NLDAS river network (`80,053` active cells, `1,859` GRanD reservoirs) coupled with **84 active U.S. cooling-pond complexes (88 plants, 97.8 GW)**.  
 > **Reproduce:** `MPLBACKEND=Agg python scripts/generate_thermal_storyline.py --output-dir docs/figures --report-path docs/THERMAL_STORYLINE.md`
 

@@ -293,24 +293,28 @@ plot_variable(
 
 ## thermal pond & thermoelectric cooling (`mosartwmpy.thermal_pond`)
 
-`mosartwmpy.thermal_pond` optionally couples U.S. thermoelectric cooling-pond thermodynamics, `ThermalPondOperator` v2 sub-grid 2D plumes, Rankine condenser backpressure & `40 °C` safety-trip modeling, and two-way forced evaporative water feedback into `mosartwmpy` (1D river water temperature routing is intentionally not implemented):
+`mosartwmpy.thermal_pond` optionally couples U.S. thermoelectric cooling-pond thermodynamics, `ThermalPondOperator` v2 sub-grid 2D plumes, Rankine condenser backpressure & `40 °C` safety-trip modeling, two-way forced evaporative water feedback, and an **opt-in** 1D river & GRanD reservoir heat transport model into `mosartwmpy`:
 
 - **Zero baseline regression:** `thermal_pond.enabled` defaults to `false`, preserving bit-identical hydrology and runtime parity with `mosartwmpy v1.0.0`.
-- **Layered architecture:** The core NumPy/Numba thermodynamics, transient Ryan–Harleman cooling-pond, Rankine condenser, and two-way evaporative feedback kernels require **no additional core dependencies**. Installing the optional `[thermal]` extra (`pip install -e ".[thermal]"`) activates the pretrained 28,064-parameter **`ThermalPondOperator` v2** (trained on fused Landsat 8/9 + NASA/JPL ECOSTRESS Collection 2 diurnal imagery with 40-dim diurnal forcing at `8×8` MOSART sub-grid scale), selected automatically under the default `pond_model: auto`.
+- **Flexible operating modes:**
+  - **Pond-Only (`river_heat.enabled: false`, default):** Models cooling ponds, Rankine dispatch, and two-way forced evaporation using local Edinger equilibrium temperature $T_e$ for ambient makeup/flushing water (`7` BMI inputs / `14` outputs; zero river-temperature overhead).
+  - **Coupled River Heat + Ponds (`river_heat.enabled: true`, opt-in):** Activates pure-Numba topological 1D river advection, GRanD reservoir thermal buffering, and upstream-to-downstream power-plant plume cascading interacting two-way with cooling ponds (`7` BMI inputs / `17` outputs; add `fleet.enabled: false` for ambient river heat only).
+- **Layered architecture:** The Numba thermodynamics, transient Ryan–Harleman cooling-pond, Rankine condenser, two-way evaporation feedback, and optional 1D river-heat kernels require **no additional core dependencies**. Installing the optional `[thermal]` extra (`pip install -e ".[thermal]"`) activates the pretrained 28,064-parameter **`ThermalPondOperator` v2** (trained on fused Landsat 8/9 + NASA/JPL ECOSTRESS Collection 2 diurnal imagery with 40-dim diurnal forcing at `8×8` MOSART sub-grid scale), selected automatically under `pond_model: auto`.
 - **Bundled CONUS fleet:** Includes the audited 94-complex / 99-plant CONUS cooling-pond catalog (`84` active complexes, `97.8 GW`), JJA p95 heatwave forcing climatology, `thermal_pond_conus_diurnal_v2.pt`, and `conus_pond_geometries_8x8.npz` under `mosartwmpy/thermal_pond/data/`.
-- **Dynamic BMI coupling:** Enabling `thermal_pond.enabled: true` exposes 4 meteorological BMI inputs (`air_temperature`, `relative_humidity`, `wind_speed`, `shortwave_radiation`) and 8 cooling-pond / thermoelectric BMI outputs (`surface_equilibrium_temperature`, `cooling_pond_bulk_temperature`, `cooling_pond_intake_temperature`, `cooling_pond_hotspot_temperature`, `thermoelectric_rejected_heat_flux`, `thermoelectric_power_derate`, `thermoelectric_evaporative_water_loss`, `thermoelectric_tripped_capacity`).
 
-Minimal configuration to enable two-way coupled cooling-pond modeling with `ThermalPondOperator` v2:
+Minimal configuration to enable two-way coupled cooling-pond modeling (with optional river heat):
 
 > `config.yaml`
 > ```yaml
 > thermal_pond:
 >   enabled: true
 >   two_way_coupling: true
->   pond_model: auto  # uses ThermalPondOperator v2 when [thermal] is installed, else first_law_transient
+>   pond_model: auto       # uses ThermalPondOperator v2 when [thermal] is installed, else first_law_transient
+>   river_heat:
+>     enabled: false       # set true to couple 1D river & GRanD reservoir heat routing with cooling ponds
 >   meteorology:
 >     format: complex_table
->     path: ~         # loads bundled CONUS JJA p95 heatwave climatology
+>     path: ~              # loads bundled CONUS JJA p95 heatwave climatology
 >     delta_air_temp_c: 4.0
 >     wind_multiplier: 0.85
 >     runoff_multiplier: 0.75
@@ -323,7 +327,7 @@ MPLBACKEND=Agg python scripts/generate_thermal_storyline.py \
   --output-dir docs/figures --report-path docs/THERMAL_STORYLINE.md
 ```
 
-See [docs/THERMAL_POND.md](docs/THERMAL_POND.md) for the complete architecture, configuration schema, BMI reference, and end-to-end tutorials, [docs/THERMAL_STORYLINE.md](docs/THERMAL_STORYLINE.md) for the visual storyline report, and [THERMAL_INTEGRATION_PLAN.md](THERMAL_INTEGRATION_PLAN.md) for the milestone tracker & verification matrix.
+See [docs/THERMAL_POND.md](docs/THERMAL_POND.md) for the complete guide to all operating modes, configuration schema, BMI reference, and 6 end-to-end tutorials, [docs/THERMAL_STORYLINE.md](docs/THERMAL_STORYLINE.md) for the visual storyline report, and [THERMAL_INTEGRATION_PLAN.md](THERMAL_INTEGRATION_PLAN.md) for the milestone tracker & verification matrix.
 
 ## model coupling
 
