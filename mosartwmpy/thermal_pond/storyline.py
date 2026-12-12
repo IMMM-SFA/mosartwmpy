@@ -2,9 +2,9 @@
 
 Executes live paired ``mosartwmpy`` simulations comparing **Without Thermal Pond** (baseline
 ``v1.0.0`` hydrology) vs. **With ``mosartwmpy.thermal_pond``** (pure-Numba transient Ryan-Harleman
-and pretrained ``ThermalPondOperator`` v2 Landsat+ECOSTRESS diurnal 8x8 neural operator) across the
-full 80,053-cell CONUS cooling-pond fleet (84 active complexes, 97.8 GW), generating 4 multi-panel
-storyline figures and ``docs/THERMAL_STORYLINE.md``.
+and pretrained ``ThermalPondOperator`` v2 Landsat+ECOSTRESS+EPA CAMD CEMS diurnal 8x8 neural
+operator) across the full 80,053-cell CONUS cooling-pond fleet (84 active complexes, 97.8 GW),
+generating 4 multi-panel storyline figures and ``docs/THERMAL_STORYLINE.md``.
 """
 
 from __future__ import annotations
@@ -507,11 +507,11 @@ def _plot_act2_subgrid_thermal_pond_operator(
         color=PALETTE["ml_teal"],
     )
     fig.suptitle(
-        "Sub-Grid 2D Plumes (ThermalPondOperator v2, 28.1k Params, Landsat+ECOSTRESS) & The Rankine Cliff",
+        "Sub-Grid 2D Plumes (ThermalPondOperator v2, 28.1k Params, Landsat+ECOSTRESS+CEMS) & The Rankine Cliff",
         x=0.05,
         y=0.930,
         ha="left",
-        fontsize=14.4,
+        fontsize=13.9,
         fontweight="bold",
         color=PALETTE["ink"],
     )
@@ -559,7 +559,7 @@ def _plot_act2_subgrid_thermal_pond_operator(
             cb.ax.tick_params(labelsize=7.5)
             cb.set_label("°C", fontsize=7.5)
 
-    # Bottom Left: Cross-resolution invariance (64 -> 32 -> 16 -> 8 MOSART scale) on Exp G (1,090 held-out scenes)
+    # Bottom Left: Cross-resolution invariance (64 -> 32 -> 16 -> 8 MOSART scale) on Exp G+H (1,090 held-out scenes)
     ax_res = fig.add_subplot(gs_bot[0, 0])
     res_labels = [
         "64×64\n(Native 30–120m)",
@@ -571,30 +571,21 @@ def _plot_act2_subgrid_thermal_pond_operator(
     comb_m = run_ml.get("combined_metrics_by_res", {})
     ls_m = run_ml.get("landsat_metrics_by_res", {})
     tpo_comb = [
-        float(comb_m.get("64x64", {}).get("water_rmse_c", 2.40)),
-        float(comb_m.get("32x32", {}).get("water_rmse_c", 2.57)),
-        float(comb_m.get("16x16", {}).get("water_rmse_c", 2.48)),
-        float(comb_m.get("8x8", {}).get("water_rmse_c", 2.50)),
+        float(comb_m.get("64x64", {}).get("water_rmse_c", 2.408)),
+        float(comb_m.get("32x32", {}).get("water_rmse_c", 2.557)),
+        float(comb_m.get("16x16", {}).get("water_rmse_c", 2.457)),
+        float(comb_m.get("8x8", {}).get("water_rmse_c", 2.465)),
     ]
     tpo_ls = [
-        float(ls_m.get("64x64", {}).get("water_rmse_c", 1.74)),
-        float(ls_m.get("32x32", {}).get("water_rmse_c", 1.96)),
-        float(ls_m.get("16x16", {}).get("water_rmse_c", 1.80)),
-        float(ls_m.get("8x8", {}).get("water_rmse_c", 1.83)),
+        float(ls_m.get("64x64", {}).get("water_rmse_c", 1.737)),
+        float(ls_m.get("32x32", {}).get("water_rmse_c", 1.946)),
+        float(ls_m.get("16x16", {}).get("water_rmse_c", 1.785)),
+        float(ls_m.get("8x8", {}).get("water_rmse_c", 1.786)),
     ]
-    # Reference Exp G combined holdout benchmarks (1,090 held-out 2024-25 Landsat + ECOSTRESS scenes)
-    unet_comb = [2.62, 2.91, 3.24, 3.47]
-    fno_comb = [2.46, 2.66, 2.86, 3.45]
+    # Reference Exp H5 combined holdout benchmarks (1,090 held-out 2024-25 Landsat+ECOSTRESS+CEMS scenes)
+    unet_comb = [2.522, 2.712, 2.817, 3.048]
+    fno_comb = [2.631, 2.788, 2.951, 3.488]
 
-    ax_res.plot(
-        x,
-        unet_comb,
-        "-^",
-        color=PALETTE["thermal_2w"],
-        lw=2.0,
-        ms=6.5,
-        label="UNet2d Fused (44k params · degrades to 3.47°C)",
-    )
     ax_res.plot(
         x,
         fno_comb,
@@ -602,7 +593,16 @@ def _plot_act2_subgrid_thermal_pond_operator(
         color=PALETTE["thermal_1w"],
         lw=2.0,
         ms=6.0,
-        label="FNO2d Fused (157k params · degrades to 3.45°C)",
+        label="FNO2d Fused CEMS (157k params · degrades to 3.49°C)",
+    )
+    ax_res.plot(
+        x,
+        unet_comb,
+        "-^",
+        color=PALETTE["thermal_2w"],
+        lw=2.0,
+        ms=6.5,
+        label="UNet2d Fused CEMS (44k params · degrades to 3.05°C)",
     )
     ax_res.plot(
         x,
@@ -611,7 +611,7 @@ def _plot_act2_subgrid_thermal_pond_operator(
         color=PALETTE["ml_teal"],
         lw=2.7,
         ms=7.5,
-        label="ThermalPondOperator v2 — Combined 24h (1,090 scenes)",
+        label="ThermalPondOperator v2 CEMS — Combined 24h (1,090 scenes)",
     )
     ax_res.plot(
         x,
@@ -620,9 +620,9 @@ def _plot_act2_subgrid_thermal_pond_operator(
         color=PALETTE["baseline"],
         lw=2.0,
         ms=6.0,
-        label="ThermalPondOperator v2 — Landsat Daytime (676 scenes)",
+        label="ThermalPondOperator v2 CEMS — Landsat Daytime (676 scenes)",
     )
-    ax_res.fill_between(x, tpo_comb, unet_comb, color=PALETTE["ml_light"], alpha=0.18)
+    ax_res.fill_between(x, tpo_comb, fno_comb, color=PALETTE["ml_light"], alpha=0.18)
 
     for xi, val in zip(x, tpo_comb):
         ax_res.text(
@@ -647,15 +647,18 @@ def _plot_act2_subgrid_thermal_pond_operator(
             color=PALETTE["baseline"],
         )
     ax_res.text(
-        3, 3.55, "3.47°C", ha="center", fontsize=8.2, fontweight="bold", color=PALETTE["thermal_2w"]
+        3, 3.56, "3.49°C", ha="center", fontsize=8.2, fontweight="bold", color=PALETTE["thermal_1w"]
+    )
+    ax_res.text(
+        3, 3.12, "3.05°C", ha="center", fontsize=8.2, fontweight="bold", color=PALETTE["thermal_2w"]
     )
 
     ax_res.set_xticks(x)
     ax_res.set_xticklabels(res_labels, fontsize=8.6)
-    ax_res.set_ylim(1.25, 3.90)
+    ax_res.set_ylim(1.25, 3.92)
     ax_res.set_ylabel("2024–25 Water RMSE [°C]")
     ax_res.set_title(
-        "D. Zero-Shot Resolution Transfer to MOSART 8×8 Scale (Exp G: Landsat + ECOSTRESS)"
+        "D. Zero-Shot Transfer to MOSART 8×8 Scale (Exp G+H: Landsat + ECOSTRESS + CEMS)"
     )
     ax_res.grid(True, alpha=0.5)
     ax_res.legend(loc="upper left", fontsize=7.6)
@@ -1050,7 +1053,7 @@ def _plot_scorecard(
             "2024–25 Satellite RMSE",
             "N/A",
             "1D Bulk Anchor Only",
-            "1.74/1.83°C LS · 2.40/2.50°C 24h",
+            "1.74/1.79°C LS · 2.41/2.46°C 24h",
         ],
         [
             "Severe +4°C Loss Exposed",
@@ -1190,12 +1193,12 @@ Enabling `mosartwmpy.thermal_pond` under a Severe Compound Heatwave + Drought (`
 
 ## Act 2 — Inside One MOSART Cell: Sub-Grid 2D Plumes (`ThermalPondOperator` v2) & The Rankine Cliff
 
-A single `1/8°` (~12 km) MOSART-WM grid cell encloses an entire cooling lake — where warm condenser outfalls (`p95`) and baffled cool-end intakes (`p15`) can differ by `5–11 °C`. Embedding `thermal`'s **28,064-parameter `ThermalPondOperator` v2** (trained on **2,882 fused Landsat 8/9 + NASA/JPL ECOSTRESS Collection 2 diurnal scenes**, 40-dim forcing) at **`8×8` sub-grid scale** retains:
+A single `1/8°` (~12 km) MOSART-WM grid cell encloses an entire cooling lake — where warm condenser outfalls (`p95`) and baffled cool-end intakes (`p15`) can differ by `5–11 °C`. Embedding `thermal`'s **28,064-parameter `ThermalPondOperator` v2 CEMS** (trained on **2,882 fused Landsat 8/9 + NASA/JPL ECOSTRESS Collection 2 diurnal scenes** with **NRC daily nuclear + EPA CAMD hourly CEMS** fossil heat rejection, 40-dim forcing) at **`8×8` sub-grid scale** retains:
 
-- **Landsat daytime (676 held-out 2024–25 scenes):** `1.74 °C` (`64×64`) → **`1.83 °C` (`8×8`)** RMSE
-- **ECOSTRESS 24h diurnal (414 held-out 2024–25 scenes):** `3.18 °C` (`64×64`) → **`3.30 °C` (`8×8`)** RMSE (cutting non-10:30 AM `8×8` error by `18–50%` over Landsat-only models)
-- **Combined 24h multi-sensor (1,090 scenes):** `2.40 °C` (`64×64`) → **`2.50 °C` (`8×8`)** RMSE (vs. `UNet2d` `3.47 °C` and `FNO2d` `3.45 °C` at `8×8`)
-- **In-situ EIA-923 intake thermometers (620 scene-months at `8×8`):** `3.30 °C` MAE, $r = 0.821$, bias `−0.26 °C`
+- **Landsat daytime (676 held-out 2024–25 scenes):** `1.74 °C` (`64×64`) → **`1.79 °C` (`8×8`)** RMSE
+- **ECOSTRESS 24h diurnal (414 held-out 2024–25 scenes):** `3.19 °C` (`64×64`) → **`3.26 °C` (`8×8`)** RMSE (cutting non-10:30 AM `8×8` error by `18–51%` over Landsat-only models)
+- **Combined 24h multi-sensor (1,090 scenes):** `2.41 °C` (`64×64`) → **`2.46 °C` (`8×8`)** RMSE (vs. `UNet2d` `3.05 °C` and `FNO2d` `3.49 °C` at `8×8`; cutting cycling NGCC `8×8` RMSE by `−0.15 °C` to `2.17 °C`, Coal by `−0.07 °C` to `2.58 °C`, and 3-seed mixed pond+tower error by `−0.20 °C`)
+- **In-situ EIA-923 intake thermometers (620 scene-months at `8×8`):** `3.36 °C` MAE, $r = 0.819$, bias `−0.27 °C`
 
 Resolving sub-grid pond intake temperatures is essential because the Rankine condenser efficiency curve steepens sharply above `30 °C` and hits a hard **`40 °C` Ultimate Heat Sink safety trip cliff** — using ambient water temperatures (`24–29 °C`) misses over 60% of true closed-pond summer derating. Under Severe `+4 °C / −25% Q`, the coupled `ThermalPondOperator` v2 run predicts **`{s_ml['total_derate_gw']:.2f} GW`** lost (`{s_ml['n_tripped']}` trips, mean hotspot `{s_ml['mean_hotspot_temp_c']:.1f} °C`).
 
@@ -1244,16 +1247,7 @@ def generate_thermal_storyline(
     output_dir.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as tmpdir:
-        # 1. Baseline Without Thermal Pond (timed)
-        run_without = _run_conus_scenario(
-            tmpdir,
-            "story_without_thermal_pond",
-            {"enabled": False},
-            n_steps=n_steps,
-            measure_wall_time=True,
-        )
-
-        # 2. Four escalating two-way CONUS compound scenarios (Numba First-Law core)
+        # 1. Four escalating two-way CONUS compound scenarios (Numba First-Law core; warms MOSART JIT)
         scen_specs = [
             ("Baseline\n(JJA p95)", 0.0, 1.00, 1.00),
             ("Moderate\n(+2°C, −10% Q)", 2.0, 0.90, 0.90),
@@ -1285,6 +1279,15 @@ def generate_thermal_storyline(
             scenario_runs.append((lbl, res))
 
         run_severe_2w = scenario_runs[2][1]
+
+        # 2. Baseline Without Thermal Pond (timed after Numba JIT & OS file caches are warm)
+        run_without = _run_conus_scenario(
+            tmpdir,
+            "story_without_thermal_pond",
+            {"enabled": False},
+            n_steps=n_steps,
+            measure_wall_time=True,
+        )
 
         # 3. ThermalPondOperator v2 diurnal run (8x8 sub-grid) under Severe +4 C / -25% Q
         if include_ml:

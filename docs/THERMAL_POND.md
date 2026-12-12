@@ -1,7 +1,7 @@
 # `mosartwmpy.thermal_pond` — Cooling-Pond Thermal, `ThermalPondOperator` v2 & Optional River-Heat Guide
 
 > **Package:** `mosartwmpy.thermal_pond`  
-> **Default Mode (`thermal_pond.enabled: true`, `river_heat.enabled: false`):** Sub-grid cooling-pond thermodynamics, `ThermalPondOperator` v2 (Landsat 8/9 + ECOSTRESS diurnal 2D neural operator), Rankine condenser backpressure & `40 °C` safety-trip dispatch, and two-way forced evaporative water feedback into MOSART-WM.  
+> **Default Mode (`thermal_pond.enabled: true`, `river_heat.enabled: false`):** Sub-grid cooling-pond thermodynamics, `ThermalPondOperator` v2 (Landsat 8/9 + ECOSTRESS + EPA CAMD hourly CEMS diurnal 2D neural operator), Rankine condenser backpressure & `40 °C` safety-trip dispatch, and two-way forced evaporative water feedback into MOSART-WM.  
 > **Opt-In River Heat Mode (`thermal_pond.river_heat.enabled: true`):** Adds pure-Numba topological 1D river-network & GRanD reservoir heat transport (`river.py`) with two-way river–pond thermal interaction (upstream advection, GRanD reservoir thermal buffering, and downstream power-plant plume cascading — no `RiverThermalGNO` required).
 
 ---
@@ -84,10 +84,10 @@ Runs Edinger surface exchange and `route_river_temperature_numba()` across the e
 |---|---|---|---:|---:|---:|---:|---:|---:|
 | **Setting 1: Pond-Only (Numba)** | `first_law_transient` | `false` | `327.3` | `36.90 / 39.98` | `39.97` | `15.59 GW (8)` | `25.5` | N/A |
 | **Setting 2: Coupled River + Pond (Numba)** | `first_law_transient` | `true` | `312.1` | `36.89 / 39.93` | `39.90` | `10.86 GW (5)` | `27.0` | `41.82` |
-| **Setting 1: Pond-Only (`ThermalPondOp` v2)** | `thermal_pond_operator` | `false` | `326.8` | `35.64 / 39.70` | `38.44` | `11.97 GW (6)` | `26.8` | N/A |
-| **Setting 2: Coupled River + Pond (`ThermalPondOp` v2)** | `thermal_pond_operator` | `true` | `324.7` | `35.61 / 39.66` | `38.41` | `11.96 GW (6)` | `26.2` | `41.82` |
+| **Setting 1: Pond-Only (`ThermalPondOp` v2 CEMS)** | `thermal_pond_operator` | `false` | `333.2` | `35.64 / 39.84` | `38.29` | `13.33 GW (7)` | `26.2` | N/A |
+| **Setting 2: Coupled River + Pond (`ThermalPondOp` v2 CEMS)** | `thermal_pond_operator` | `true` | `334.3` | `35.61 / 39.78` | `38.26` | `13.31 GW (7)` | `25.6` | `41.82` |
 
-> **Takeaway:** Fleet-wide temperatures agree within `0.01–0.04 °C` between Pond-Only and Coupled River Heat modes (and `ThermalPondOperator` v2 yields virtually identical `11.97` vs. `11.96 GW` losses and the exact same `6` trips). Notice how in pure-Numba mode, where `p90` sits directly on the `40.00 °C` step-function trip cliff (`39.93` vs. `39.98 °C`), a `+0.05 °C` shift flips 3 borderline plants; turning `river_heat.enabled: true` is most consequential for **river-corridor compliance, upstream GRanD reservoir thermal buffering, and plant-to-plant cascading** along rivers like the Upper Illinois (where Dresden warms downstream reaches by `+0.4–3.4 °C` depending on drought dilution).
+> **Takeaway:** Fleet-wide temperatures agree within `0.01–0.06 °C` between Pond-Only and Coupled River Heat modes (and `ThermalPondOperator` v2 CEMS yields virtually identical `13.33` vs. `13.31 GW` losses and the exact same `7` trips; forced evap includes both deducted storage and water-deficit demand). Notice how in pure-Numba mode, where `p90` sits directly on the `40.00 °C` step-function trip cliff (`39.93` vs. `39.98 °C`), a `+0.05 °C` shift flips 3 borderline plants; turning `river_heat.enabled: true` is most consequential for **river-corridor compliance, upstream GRanD reservoir thermal buffering, and plant-to-plant cascading** along rivers like the Upper Illinois (where Dresden warms downstream reaches by `+0.4–3.4 °C` depending on drought dilution).
 
 ---
 
@@ -134,7 +134,7 @@ python -c "import mosartwmpy.thermal_pond, thermal, torch; print(thermal.Thermal
 | `forcing.py` | `ThermalForcingLoader`: `constant`, `complex_table` (IDW `cKDTree`), `netcdf`, and BMI push (`read_from_file: false`) + climate scenario perturbations | NumPy/xarray/SciPy |
 | `feedback.py` | `apply_thermal_evaporation_feedback_numba`: exact mass-conserving reservoir/channel storage deduction | NumPy/Numba |
 | `storyline.py` | Reproducible With-vs-Without CONUS storyline runner and 4-figure publication generator | Matplotlib |
-| `data/` | Bundled audited CONUS fleet catalogs, JJA p95 heatwave meteorology, `thermal_pond_conus_diurnal_v2.pt`, and `conus_pond_geometries_8x8.npz` | Package data |
+| `data/` | Bundled audited CONUS fleet catalogs, JJA p95 heatwave meteorology, `thermal_pond_conus_diurnal_v2_cems.pt`, and `conus_pond_geometries_8x8.npz` | Package data |
 
 ### Coupled Timestep Flow
 
@@ -168,7 +168,7 @@ flowchart TD
 
 `mosartwmpy.thermal_pond` bundles the SHA-256-verified v2 diurnal checkpoint from [`IMMM-SFA/thermal`](https://github.com/IMMM-SFA/thermal):
 
-- **Artifact:** `mosartwmpy/thermal_pond/data/thermal_pond_conus_diurnal_v2.pt` (`211,952` bytes, `28,064` parameters)
+- **Artifact:** `mosartwmpy/thermal_pond/data/thermal_pond_conus_diurnal_v2_cems.pt` (`215,373` bytes, `28,064` parameters; exact 40-dim `mosartwmpy` diurnal forcing trained on Landsat 8/9 + ECOSTRESS C2 + NRC daily + EPA CAMD hourly CEMS `hybrid_tau`)
 - **Architecture:** `thermal.operators_2d.ThermalPondOperator(in_channels=7, forcing_dim=40, modes=8, width=20, n_layers=3)`
   - 3 `ThermalPondBlock` layers combining **water-masked local 3×3 depthwise-separable convolutions**, **water-masked spectral Fourier mixing** (`modes=8`), and **40-dim FiLM** conditioning.
   - Predicts a **residual correction** on top of the physics anchor:
@@ -212,19 +212,21 @@ Constructed live at every timestep by `ThermalPondAdapter._build_forcing_vector(
 
 > **Why `sensor_calibration: landsat` (`0.0`) is the default:** In `thermal`'s Exp G validation against in-situ EIA-923 intake thermometers, Landsat thermal retrievals exhibit near-zero bulk bias whereas 70 m ECOSTRESS scenes exhibit a `-1.3 to -2.8 °C` nighttime cold skin bias on narrow cooling ponds due to shoreline land adjacency. Setting `is_ecostress = 0.0` preserves unbiased intake temperatures for Rankine condenser dispatch while still driving the shared network with all five physical diurnal features (`34..38`) learned from the fused Landsat + ECOSTRESS archive.
 
-### Held-Out 2024–2025 Validation Summary (Exp G, `thermal` PR #1)
+### Held-Out 2024–2025 Validation Summary (Exp G + Exp H CEMS, `thermal` PR #1)
 
-Trained strictly on `2018–2023` (`2,882` scenes = `1,927` Landsat + `955` ECOSTRESS) and evaluated chronologically on held-out `2024–2025` (`1,090` scenes = `676` Landsat + `414` ECOSTRESS across 91 CONUS lakes):
+Trained strictly on `2018–2023` (`2,882` scenes = `1,927` Landsat + `955` ECOSTRESS, forced by NRC daily nuclear + EPA CAMD hourly CEMS `hybrid_tau` fossil heat rejection across `90.7%` of fossil overpasses) and evaluated chronologically on held-out `2024–2025` (`1,090` scenes = `676` Landsat + `414` ECOSTRESS across 91 CONUS lakes):
 
-| Evaluation Split | `ThermalPondOperator` v2 (`64×64`) | `ThermalPondOperator` v2 (`8×8` MOSART) | `UNet2d` (`8×8`) | `FNO2d` (`8×8`) |
+| Evaluation Split | `ThermalPondOperator` v2 CEMS (`64×64`) | `ThermalPondOperator` v2 CEMS (`8×8` MOSART) | `UNet2d` CEMS (`8×8`) | `FNO2d` CEMS (`8×8`) |
 |---|---:|---:|---:|---:|
-| **Landsat Daytime (676 scenes)** | **1.74 °C** RMSE (`1.16 °C` p15 MAE) | **1.83 °C** RMSE (`1.32 °C` p15 MAE) | 3.19 °C | 2.74 °C |
-| **ECOSTRESS 24h Diurnal (414 scenes)** | **3.18 °C** RMSE (`2.21 °C` p15 MAE) | **3.30 °C** RMSE (`2.46 °C` p15 MAE) | 3.91 °C | 4.35 °C |
-| **Combined Multi-Sensor (1,090 scenes)** | **2.40 °C** RMSE (`1.56 °C` p15 MAE) | **2.50 °C** RMSE (`1.75 °C` p15 MAE) | 3.47 °C | 3.45 °C |
-| **In-Situ EIA-923 Intake Thermometers** | `3.58 °C` MAE (`r = 0.812`, bias `-0.34 °C`) | **`3.30 °C` MAE (`r = 0.821`, bias `-0.26 °C`)** | — | — |
-| **5-Fold Zero-Shot Unseen Lakes (4-ch)** | **2.70 °C** RMSE (`1.85 °C` p15 MAE) | — | — | — |
+| **Landsat Daytime (676 scenes)** | **1.74 °C** RMSE (`1.15 °C` p15 MAE) | **1.79 °C** RMSE (`1.26 °C` p15 MAE) | — | — |
+| **ECOSTRESS 24h Diurnal (414 scenes)** | **3.19 °C** RMSE (`2.23 °C` p15 MAE) | **3.26 °C** RMSE (`2.48 °C` p15 MAE) | — | — |
+| **Combined Multi-Sensor (1,090 scenes)** | **2.41 °C** RMSE (`1.56 °C` p15 MAE) | **2.46 °C** RMSE (`1.72 °C` p15 MAE) | 3.05 °C | 3.49 °C |
+| **Fossil Breakdown (`8×8`): Coal / NGCC** | — | **`2.58 °C` (`−0.07`) / `2.17 °C` (`−0.15`)** | — | — |
+| **3-Seed Mixed Pond+Tower (`8×8`, `n=105`)** | — | **`2.80 °C` (`−0.20 °C` vs. EIA, `>3.5σ`)** | — | — |
+| **In-Situ EIA-923 Intake Thermometers** | `3.57 °C` MAE (`r = 0.814`, bias `-0.41 °C`) | **`3.36 °C` MAE (`r = 0.819`, bias `-0.27 °C`)** | — | — |
+| **5-Fold Zero-Shot Unseen Lakes (4-ch, 40f)** | **3.28 °C** Combined / **2.97 °C** Fossil LS (`1.83 °C` p15) | — | — | — |
 
-Across the four ECOSTRESS local-solar-time windows at MOSART `8×8` scale, `ThermalPondOperator` v2 cuts error by **18–50%** vs. the Landsat-only v1 model: Night (`00–06`): `3.41 °C`, Morning (`06–12`): `3.22 °C`, Afternoon (`12–18`): `3.69 °C`, Evening (`18–24`): `2.57 °C`.
+Across the four ECOSTRESS local-solar-time windows at MOSART `8×8` scale, `ThermalPondOperator` v2 CEMS cuts error by **18–51%** vs. the Landsat-only v1 model: Night (`00–06`): `3.44 °C`, Morning (`06–12`): `3.19 °C`, Afternoon (`12–18`): `3.58 °C`, Evening (`18–24`): `2.53 °C`. Keeping the exact **40-dim** forcing interface outperforms a 43-dim CEMS ramp-feature ablation (`2.34 → 2.67 °C` on outages), preserving 100% schema parity with `mosartwmpy`.
 
 ---
 
@@ -590,7 +592,7 @@ When resuming a `river_heat.enabled: true` run from a pond-only restart file, `T
 
 All packaged data under `mosartwmpy/thermal_pond/data/` (total footprint ~480 KB; zero river-GNO binary bloat) are derived from the cryptographically verified FAIR archive in [`IMMM-SFA/thermal`](https://github.com/IMMM-SFA/thermal) (see [`mosartwmpy/thermal_pond/data/PROVENANCE.md`](../mosartwmpy/thermal_pond/data/PROVENANCE.md) for SHA-256 digests):
 
-- **Fleet & Operations:** Catalyst Cooperative PUDL `v2026.11.0` (U.S. EIA-860 & EIA-923, 2018–2025) + U.S. NRC daily reactor power reports (`94` complexes / `99` plants, `84` active = `97.82 GW`).
+- **Fleet & Operations:** Catalyst Cooperative PUDL `v2026.11.0` (U.S. EIA-860 & EIA-923, 2018–2025) + U.S. NRC daily reactor power reports + **U.S. EPA CAMD hourly CEMS** (`19.67M` hourly unit records across `84` complexes / `90` plants / `320` units, linked via EIA-860 `assn_boiler_cooling`, `90.7%` fossil overpass coverage; `94` complexes / `99` plants, `84` active = `97.82 GW`).
 - **Meteorology:** Open-Meteo ERA5 hourly reanalysis (`2018–2025`, bundled 72-hr JJA p95 heatwave climatology).
 - **Satellite Thermal Imagery:** Microsoft Planetary Computer Landsat 8/9 Collection 2 L2 (`2,616` scenes) + NASA/JPL ECOSTRESS Collection 2 (`ECO_L2T_LSTE` v002, `1,369` QA-verified diurnal scenes across `89` CONUS complexes).
 
@@ -636,5 +638,5 @@ NUMBA_BOUNDSCHECK=1 pytest -v mosartwmpy/tests/test_thermal_pond_*.py
 - **Missing `river_water_temperature` BMI variable or `channel_water_temperature_c` attribute:** Set `thermal_pond.river_heat.enabled: true` (Setting 2). In default pond-only mode (Setting 1), river temperature arrays are intentionally not allocated.
 - **`ImportError` on `pond_model: thermal_pond_operator`:** Install `[thermal]` (`pip install -e ".[thermal]"`), or use `pond_model: first_law_transient` / `pond_model: auto`.
 - **Unmatched complex in `last_subgrid_plumes`:** Primary cooling-tower complexes (`Tower_aux_pond`) and complexes with `< 8` clear satellite scenes automatically fall back to `first_law_transient` physics within the same timestep.
-- **Custom zero-shot 4-channel checkpoint:** `ThermalPondAdapter` inspects `ckpt["config"]["in_channels"]` and automatically slices `spatial8` to 4 channels if you supply `thermal_pond_conus_zeroshot_diurnal_v2.pt` via `thermal_pond.ml_operators.checkpoint_path`.
+- **Custom zero-shot 4-channel checkpoint:** `ThermalPondAdapter` inspects `ckpt["config"]["in_channels"]` and automatically slices `spatial8` to 4 channels if you supply `thermal_pond_conus_zeroshot_diurnal_v2_cems.pt` (or `thermal_pond_conus_zeroshot_diurnal_v2.pt`) via `thermal_pond.ml_operators.checkpoint_path`.
 - **Migrating from earlier `mosartwmpy.heat` prototypes:** Rename `heat:` → `thermal_pond:`, `model.heat` → `model.thermal_pond`, `pond_model: geothermal_operator` → `pond_model: thermal_pond_operator`, and replace `river_model: physics_ode` with `river_heat: {enabled: true}` (or leave `false` for pond-only mode).

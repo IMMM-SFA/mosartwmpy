@@ -529,9 +529,9 @@ thermal_pond:
         fixed_thermal_input: true
     # optional ThermalPondOperator neural-operator settings (used when pond_model is 'thermal_pond_operator' or 'auto')
     ml_operators:
-        # null loads bundled thermal_pond_conus_diurnal_v2.pt (28,064 params, Landsat 8/9 + ECOSTRESS v002)
+        # null loads bundled thermal_pond_conus_diurnal_v2_cems.pt (28,064 params, Landsat 8/9 + ECOSTRESS v002 + EPA CAMD CEMS)
         checkpoint_path: ~
-        # null loads bundled conus_pond_geometries_8x8.npz (91 CONUS complexes + 4 64x64 showcases)
+        # null loads bundled conus_pond_geometries_8x8.npz (93 CONUS complexes + 4 64x64 showcases)
         pond_geometries_path: ~
         # sensor calibration reference for the 40th diurnal feature ('landsat' = 0.0 unbiased bulk/intake, 'ecostress' = 1.0 skin)
         sensor_calibration: landsat

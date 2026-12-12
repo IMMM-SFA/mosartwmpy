@@ -1,7 +1,7 @@
 # Storyline Report: Integrating `ThermalPondOperator` with `mosartwmpy`
 
 > **Extension:** `mosartwmpy.thermal_pond` (branch `feat/thermal-integration`)  
-> **Scope:** Cooling-pond thermodynamics, Rankine condenser dispatch, two-way forced evaporation feedback, and the pretrained `ThermalPondOperator` v2 diurnal neural operator in default pond-only mode (`thermal_pond.river_heat.enabled: false`; see [`docs/THERMAL_POND.md`](THERMAL_POND.md) for opt-in 1D river & GRanD reservoir heat routing).  
+> **Scope:** Cooling-pond thermodynamics, Rankine condenser dispatch, two-way forced evaporation feedback, and the pretrained `ThermalPondOperator` v2 diurnal neural operator in default pond-only mode (`thermal_pond.river_heat.enabled: false`; see `docs/THERMAL_POND.md` for opt-in 1D river & GRanD reservoir heat routing).  
 > **Domain:** Full CONUS `1/8°` NLDAS river network (`80,053` active cells, `1,859` GRanD reservoirs) coupled with **84 active U.S. cooling-pond complexes (88 plants, 97.8 GW)**.  
 > **Reproduce:** `MPLBACKEND=Agg python scripts/generate_thermal_storyline.py --output-dir docs/figures --report-path docs/THERMAL_STORYLINE.md`
 
@@ -19,14 +19,14 @@ Enabling `mosartwmpy.thermal_pond` under a Severe Compound Heatwave + Drought (`
 
 ## Act 2 — Inside One MOSART Cell: Sub-Grid 2D Plumes (`ThermalPondOperator` v2) & The Rankine Cliff
 
-A single `1/8°` (~12 km) MOSART-WM grid cell encloses an entire cooling lake — where warm condenser outfalls (`p95`) and baffled cool-end intakes (`p15`) can differ by `5–11 °C`. Embedding `thermal`'s **28,064-parameter `ThermalPondOperator` v2** (trained on **2,882 fused Landsat 8/9 + NASA/JPL ECOSTRESS Collection 2 diurnal scenes**, 40-dim forcing) at **`8×8` sub-grid scale** retains:
+A single `1/8°` (~12 km) MOSART-WM grid cell encloses an entire cooling lake — where warm condenser outfalls (`p95`) and baffled cool-end intakes (`p15`) can differ by `5–11 °C`. Embedding `thermal`'s **28,064-parameter `ThermalPondOperator` v2 CEMS** (trained on **2,882 fused Landsat 8/9 + NASA/JPL ECOSTRESS Collection 2 diurnal scenes** with **NRC daily nuclear + EPA CAMD hourly CEMS** fossil heat rejection, 40-dim forcing) at **`8×8` sub-grid scale** retains:
 
-- **Landsat daytime (676 held-out 2024–25 scenes):** `1.74 °C` (`64×64`) → **`1.83 °C` (`8×8`)** RMSE
-- **ECOSTRESS 24h diurnal (414 held-out 2024–25 scenes):** `3.18 °C` (`64×64`) → **`3.30 °C` (`8×8`)** RMSE (cutting non-10:30 AM `8×8` error by `18–50%` over Landsat-only models)
-- **Combined 24h multi-sensor (1,090 scenes):** `2.40 °C` (`64×64`) → **`2.50 °C` (`8×8`)** RMSE (vs. `UNet2d` `3.47 °C` and `FNO2d` `3.45 °C` at `8×8`)
-- **In-situ EIA-923 intake thermometers (620 scene-months at `8×8`):** `3.30 °C` MAE, $r = 0.821$, bias `−0.26 °C`
+- **Landsat daytime (676 held-out 2024–25 scenes):** `1.74 °C` (`64×64`) → **`1.79 °C` (`8×8`)** RMSE
+- **ECOSTRESS 24h diurnal (414 held-out 2024–25 scenes):** `3.19 °C` (`64×64`) → **`3.26 °C` (`8×8`)** RMSE (cutting non-10:30 AM `8×8` error by `18–51%` over Landsat-only models)
+- **Combined 24h multi-sensor (1,090 scenes):** `2.41 °C` (`64×64`) → **`2.46 °C` (`8×8`)** RMSE (vs. `UNet2d` `3.05 °C` and `FNO2d` `3.49 °C` at `8×8`; cutting cycling NGCC `8×8` RMSE by `−0.15 °C` to `2.17 °C`, Coal by `−0.07 °C` to `2.58 °C`, and 3-seed mixed pond+tower error by `−0.20 °C`)
+- **In-situ EIA-923 intake thermometers (620 scene-months at `8×8`):** `3.36 °C` MAE, $r = 0.819$, bias `−0.27 °C`
 
-Resolving sub-grid pond intake temperatures is essential because the Rankine condenser efficiency curve steepens sharply above `30 °C` and hits a hard **`40 °C` Ultimate Heat Sink safety trip cliff** — using ambient water temperatures (`24–29 °C`) misses over 60% of true closed-pond summer derating. Under Severe `+4 °C / −25% Q`, the coupled `ThermalPondOperator` v2 run predicts **`11.97 GW`** lost (`6` trips, mean hotspot `38.4 °C`).
+Resolving sub-grid pond intake temperatures is essential because the Rankine condenser efficiency curve steepens sharply above `30 °C` and hits a hard **`40 °C` Ultimate Heat Sink safety trip cliff** — using ambient water temperatures (`24–29 °C`) misses over 60% of true closed-pond summer derating. Under Severe `+4 °C / −25% Q`, the coupled `ThermalPondOperator` v2 run predicts **`13.33 GW`** lost (`7` trips, mean hotspot `38.3 °C`).
 
 ![Act 2: Sub-Grid 2D Pond Plumes and the Rankine Cliff](figures/storyline_02_subgrid_thermal_pond_operator.png)
 
@@ -54,8 +54,8 @@ Running four escalating full-CONUS two-way coupled scenarios reveals both **elec
 
 On the full **80,053-cell CONUS grid**, enabling `mosartwmpy.thermal_pond` adds virtually zero wall-time penalty:
 
-- **Without `thermal_pond` (`thermal_pond.enabled: false`, bit-identical `v1.0.0`):** **`315.6 ms/step`**
-- **With `thermal_pond` — Numba Two-Way Core (`first_law_transient`):** **`304.9 ms/step`** (`-3.4%` vs. baseline)
-- **With `thermal_pond` — `ThermalPondOperator` v2 Diurnal (`8×8` batched inference):** **`331.9 ms/step`** (`+5.2%` vs. baseline)
+- **Without `thermal_pond` (`thermal_pond.enabled: false`, bit-identical `v1.0.0`):** **`329.6 ms/step`**
+- **With `thermal_pond` — Numba Two-Way Core (`first_law_transient`):** **`315.4 ms/step`** (`-4.3%` vs. baseline)
+- **With `thermal_pond` — `ThermalPondOperator` v2 Diurnal (`8×8` batched inference):** **`333.2 ms/step`** (`+1.1%` vs. baseline)
 
 ![Executive With-vs-Without Scorecard & Wall-Time Parity](figures/storyline_04_with_vs_without_scorecard.png)

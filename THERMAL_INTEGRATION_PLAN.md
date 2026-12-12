@@ -2,7 +2,7 @@
 
 > **Branch:** `feat/thermal-integration` (branched from `main` / `v1.0.0` at `92187c6`)  
 > **Extension Package:** `mosartwmpy.thermal_pond` (pond-only default + opt-in pure-Numba 1D river & GRanD reservoir heat transport via `thermal_pond.river_heat.enabled`)  
-> **Source Thermal Stack:** [`IMMM-SFA/thermal`](https://github.com/IMMM-SFA/thermal) (`feat/thermal-redesign-feasibility`, commit `d4d3d4d`, PR #1 — 99 CONUS plants / 94 cooling-pond complexes / 104.6 GW, `ThermalPondOperator` v2 diurnal 28,064 params trained on fused Landsat 8/9 + NASA/JPL ECOSTRESS Collection 2)  
+> **Source Thermal Stack:** [`IMMM-SFA/thermal`](https://github.com/IMMM-SFA/thermal) (`feat/thermal-redesign-feasibility`, commit `b40a332`, PR #1 — 99 CONUS plants / 94 cooling-pond complexes / 104.6 GW, `ThermalPondOperator` v2 CEMS diurnal 28,064 params trained on fused Landsat 8/9 + NASA/JPL ECOSTRESS Collection 2 + NRC daily + EPA CAMD hourly CEMS `hybrid_tau`)  
 > **Objective:** Couple the U.S. thermoelectric cooling-pond physics, `ThermalPondOperator` v2 diurnal 2D neural operator, Rankine condenser dispatch, two-way forced evaporative water feedback, and opt-in 1D river/reservoir heat transport into `mosartwmpy` with zero baseline regression (`thermal_pond.enabled: false`), layered packaging (NumPy/Numba core + optional `[thermal]` extra), comprehensive documentation across all operating settings, and paired with-vs-without automated tests.
 
 ---
@@ -30,6 +30,11 @@
   - [x] Add conditional river-heat `State` allocation (`channel_water_temperature_c`, `reservoir_water_temperature_c`, `river_heat_injection_mwth`) and dynamic BMI outputs (`IO.river_heat_outputs`: `7/14` pond-only → `7/17` coupled river+pond)
   - [x] Wire two-way river–pond thermal coupling in `pond.py` & `model.py` (routed `T_river` flushing/Edinger reference, `q_river_mwth` injection, GRanD reservoir thermal buffering, cross-mode restart continuity)
   - [x] Add unit & integration tests (`test_thermal_pond_river_heat.py`, expanded `test_thermal_pond_physics.py` & `test_thermal_pond_disabled_parity.py`) and comprehensive 4-mode documentation in `docs/THERMAL_POND.md`, `docs/thermal_pond.rst`, `README.md`, and `thermal/docs/THERMAL_POND_OPERATOR.md`
+- [x] **M11 — EPA CAMD Hourly CEMS `ThermalPondOperator` v2 Upgrade, Storyline Refresh & Cross-Repo Docs Parity**
+  - [x] Export byte-identical `thermal_pond_conus_diurnal_v2_cems.pt` (`215,373` bytes, `28,064` params, exact 40-dim diurnal forcing, SHA-256 `4af7f68e...`) and CEMS `hybrid_tau` `conus_pond_geometries_8x8.npz` (`168,975` bytes, SHA-256 `ace1faa5...`) via `scripts/export_thermal_artifacts.py --variant diurnal_v2_cems`
+  - [x] Upgrade `ThermalPondAdapter` default checkpoint lookup (`thermal_pond_conus_diurnal_v2_cems.pt` with clean fallback to `thermal_pond_conus_diurnal_v2.pt`) and expose `operational_forcing` metadata verified in `test_thermal_pond_operator.py`
+  - [x] Regenerate all 4 CONUS storyline figures (`docs/figures/storyline_01..04_*.png`) and `docs/THERMAL_STORYLINE.md` with Exp G+H CEMS validation curves and warm-JIT CONUS wall-time parity (`+1.1%`)
+  - [x] Synchronize `PROVENANCE.md`, `docs/THERMAL_POND.md`, `docs/thermal_pond.rst`, `README.md`, `config_defaults.yaml`, and `THERMAL_INTEGRATION_PLAN.md` and re-verify full `NUMBA_BOUNDSCHECK=1 pytest`, `ruff`, and `black --check`
 
 ---
 
@@ -42,9 +47,9 @@
 | `Grid.CACHE_VERSION` & `test_grid_cache.py` compatibility | Unchanged (`v1`) | **PASS** (`M10`) |
 | Numba thermodynamics parity vs. `thermal.thermodynamics` | `atol < 1e-5` | **PASS** (`M10`, 6-decimal parity) |
 | Two-way water mass conservation (`ΔV == ∑ E_forced * dt`) | Exact (`rtol < 1e-6`) | **PASS** (`M10`, `rtol=1e-12`) |
-| `ThermalPondOperator` v2 diurnal 40-dim & 24h BMI push test | 100% pass | **PASS** (`M10`, `28,064` params, `78` CONUS ponds) |
-| Opt-in `river_heat` DAG mixing, GRanD buffering, Illinois cascade & cross-mode restart | 100% pass | **PASS** (`M10`) |
+| `ThermalPondOperator` v2 CEMS diurnal 40-dim & 24h BMI push test | 100% pass | **PASS** (`M11`, `28,064` params, `78` CONUS ponds, `epacamd-cems-hourly-hybrid_tau`) |
+| Opt-in `river_heat` DAG mixing, GRanD buffering, Illinois cascade & cross-mode restart | 100% pass | **PASS** (`M10`–`M11`) |
 | `NUMBA_BOUNDSCHECK=1 pytest` (full suite) | 100% pass | **PASS** (`143 passed`) |
-| Native `./test.sh` (`unittest`) | 100% pass | **PASS** (`143 tests OK`, `124.2s`) |
-| `ruff` & `black --line-length=100` clean | 0 issues | **PASS** (`22` files, 0 issues) |
-| Visual QA (`docs/figures/storyline_01..04_*.png`) | 4 crisp figures | **PASS** (`M9`) |
+| Native `./test.sh` (`unittest`) | 100% pass | **PASS** (`143 tests OK`) |
+| `ruff` & `black --line-length=100` clean | 0 issues | **PASS** (`M11`, 0 issues) |
+| Visual QA (`docs/figures/storyline_01..04_*.png`) | 4 crisp figures | **PASS** (`M11`, warm-JIT `+1.1%` overhead) |

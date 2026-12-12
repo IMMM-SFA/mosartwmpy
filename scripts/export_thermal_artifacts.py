@@ -1,9 +1,11 @@
 """Export compact pretrained ``ThermalPondOperator`` v2 artifacts into ``mosartwmpy/thermal_pond/data/``.
 
-Reads the cryptographically verified Landsat 8/9 + NASA/JPL ECOSTRESS Collection 2 archive and
-packaged v2 diurnal checkpoint from the companion ``thermal`` repository (strictly read-only):
-  1. Copies ``thermal/checkpoints/thermal_pond_conus_diurnal_v2.pt`` (28,064 params, 40-dim diurnal
-     forcing) byte-for-byte into ``mosartwmpy/thermal_pond/data/``.
+Reads the cryptographically verified Landsat 8/9 + NASA/JPL ECOSTRESS Collection 2 + EPA CAMD
+hourly CEMS archive and packaged v2 diurnal checkpoint from the companion ``thermal`` repository
+(strictly read-only):
+  1. Copies ``thermal/checkpoints/thermal_pond_conus_<variant>.pt`` (default
+     ``thermal_pond_conus_diurnal_v2_cems.pt``; 28,064 params, 40-dim diurnal forcing) byte-for-byte
+     into ``mosartwmpy/thermal_pond/data/``.
   2. Exports static consensus ``8x8`` sub-grid pond geometry tensors, PDE plume anomalies, and
      train-only (<= 2023) bias calibration terms for all qualified CONUS complexes (plus 4
      ``64x64`` showcase complexes) into ``conus_pond_geometries_8x8.npz``.
@@ -30,13 +32,19 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def export_thermal_pond_v2(thermal_root: Path, out_dir: Path) -> dict[str, Any]:
+def export_thermal_pond_v2(
+    thermal_root: Path,
+    out_dir: Path,
+    variant: str = "diurnal_v2_cems",
+    cems_mode: str = "hybrid_tau",
+) -> dict[str, Any]:
     """Copy packaged v2 diurnal ``ThermalPondOperator`` checkpoint and export 8x8 geometries."""
-    src_ckpt = thermal_root / "thermal" / "checkpoints" / "thermal_pond_conus_diurnal_v2.pt"
+    ckpt_name = f"thermal_pond_conus_{variant}.pt"
+    src_ckpt = thermal_root / "thermal" / "checkpoints" / ckpt_name
     if not src_ckpt.exists():
         raise FileNotFoundError(f"Packaged ThermalPondOperator v2 checkpoint not found: {src_ckpt}")
 
-    ckpt_path = out_dir / "thermal_pond_conus_diurnal_v2.pt"
+    ckpt_path = out_dir / ckpt_name
     shutil.copy2(src_ckpt, ckpt_path)
 
     ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
@@ -47,7 +55,8 @@ def export_thermal_pond_v2(thermal_root: Path, out_dir: Path) -> dict[str, Any]:
             f"model_class={ckpt.get('model_class')}, config={cfg}"
         )
 
-    # Build fused Landsat 8/9 + ECOSTRESS C2 geometry & physics channels strictly on <=2023 train
+    # Build fused Landsat 8/9 + ECOSTRESS C2 (+ EPA CAMD CEMS) geometry & physics on <=2023 train
+    use_cems = "cems" in variant
     data_dir = thermal_root / "data" / "conus_cooling_ponds"
     raw_dir = thermal_root / "data" / "archive" / "raw"
     ds = load_conus_scene_dataset(
@@ -56,6 +65,8 @@ def export_thermal_pond_v2(thermal_root: Path, out_dir: Path) -> dict[str, Any]:
         min_scenes=8,
         include_ecostress=True,
         include_diurnal_features=True,
+        use_cems=use_cems,
+        cems_mode=cems_mode,
     )
     df = ds["df"]
 
@@ -155,15 +166,31 @@ def main() -> None:
         type=Path,
         default=Path("mosartwmpy/thermal_pond/data"),
     )
+    parser.add_argument(
+        "--variant",
+        choices=("diurnal_v2_cems", "diurnal_v2"),
+        default="diurnal_v2_cems",
+        help="Packaged checkpoint variant from thermal/checkpoints/ (default: diurnal_v2_cems).",
+    )
+    parser.add_argument(
+        "--cems-mode",
+        default="hybrid_tau",
+        help="EPA CAMD CEMS operational heat-input mode for CEMS variants (default: hybrid_tau).",
+    )
     args = parser.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     print(
-        "Exporting ThermalPondOperator v2 (28,064 params, Landsat+ECOSTRESS diurnal) + "
-        "8x8 CONUS geometries...",
+        f"Exporting ThermalPondOperator v2 ({args.variant}, 28,064 params, "
+        f"Landsat+ECOSTRESS+CEMS diurnal) + 8x8 CONUS geometries...",
         flush=True,
     )
-    res = export_thermal_pond_v2(args.thermal_root, args.out_dir)
+    res = export_thermal_pond_v2(
+        args.thermal_root,
+        args.out_dir,
+        variant=args.variant,
+        cems_mode=args.cems_mode,
+    )
     vm = res["validation_metrics"]
     for split_key, label in [
         ("landsat_by_res", "Landsat 2024-25"),

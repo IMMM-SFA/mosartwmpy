@@ -3,8 +3,9 @@
 Lazily imports ``torch`` and ``thermal`` so base ``mosartwmpy`` installations remain lightweight.
 Provides ``ThermalPondAdapter``: runs the pretrained 28,064-parameter CONUS
 ``ThermalPondOperator`` v2 diurnal model (trained on fused Landsat 8/9 + NASA/JPL ECOSTRESS
-Collection 2) at MOSART-WM ``8x8`` sub-grid scale to resolve cool-end condenser intake (p15),
-outfall hotspot (p95), and full 2D sub-grid cooling-pond plumes across the full 24-hour solar cycle.
+Collection 2 with NRC daily nuclear + EPA CAMD hourly CEMS fossil heat input) at MOSART-WM ``8x8``
+sub-grid scale to resolve cool-end condenser intake (p15), outfall hotspot (p95), and full 2D
+sub-grid cooling-pond plumes across the full 24-hour solar cycle.
 """
 
 from __future__ import annotations
@@ -72,9 +73,15 @@ class ThermalPondAdapter:
 
         ckpt_cfg = config.get("thermal_pond.ml_operators.checkpoint_path", None)
         geom_cfg = config.get("thermal_pond.ml_operators.pond_geometries_path", None)
-        ckpt_path = (
-            Path(ckpt_cfg) if ckpt_cfg else _default_data_path("thermal_pond_conus_diurnal_v2.pt")
-        )
+        if ckpt_cfg:
+            ckpt_path = Path(ckpt_cfg)
+        else:
+            cems_default = _default_data_path("thermal_pond_conus_diurnal_v2_cems.pt")
+            ckpt_path = (
+                cems_default
+                if cems_default.exists()
+                else _default_data_path("thermal_pond_conus_diurnal_v2.pt")
+            )
         geom_path = (
             Path(geom_cfg) if geom_cfg else _default_data_path("conus_pond_geometries_8x8.npz")
         )
@@ -105,6 +112,7 @@ class ThermalPondAdapter:
         self.f_sd = np.where(self.f_sd < 1e-6, 1.0, self.f_sd).astype(np.float32)
         self.forcing_names: list[str] = list(ckpt.get("forcing_names", []))
         self.sensors: list[str] = list(ckpt.get("sensors", ["landsat-8", "landsat-9"]))
+        self.operational_forcing: list[str] = list(ckpt.get("operational_forcing", []))
         self.n_params = int(sum(p.numel() for p in self.model.parameters()))
         self.validation_metrics: dict[str, Any] = ckpt.get("validation_metrics", {})
         self.metrics_by_res: dict[str, dict[str, float]] = (

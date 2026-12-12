@@ -8,6 +8,7 @@
   ],
   "severe_summary": {
     "pond_model_active": "first_law_transient",
+    "river_heat_enabled": false,
     "n_complexes": 84,
     "total_rated_gw": 97.8202,
     "total_delivered_gw": 82.22912665458824,
@@ -27,22 +28,23 @@
   },
   "ml_severe_summary": {
     "pond_model_active": "thermal_pond_operator",
+    "river_heat_enabled": false,
     "n_complexes": 84,
     "total_rated_gw": 97.8202,
-    "total_delivered_gw": 85.84650228689335,
-    "total_derate_gw": 11.973697713106638,
+    "total_delivered_gw": 84.490425197042,
+    "total_derate_gw": 13.329774802957989,
     "scarcity_derate_gw": 0.8847300000000001,
-    "tripped_gw": 7.552899999999999,
-    "n_tripped": 6,
-    "n_intake_ge_35c": 51,
-    "mean_bulk_temp_c": 37.94539188205955,
-    "mean_intake_temp_c": 35.64444506854887,
-    "p90_intake_temp_c": 39.69793510437012,
-    "mean_hotspot_temp_c": 38.443277871094324,
+    "tripped_gw": 9.0159,
+    "n_tripped": 7,
+    "n_intake_ge_35c": 49,
+    "mean_bulk_temp_c": 37.91895958722438,
+    "mean_intake_temp_c": 35.64117857506945,
+    "p90_intake_temp_c": 39.84153175354004,
+    "mean_hotspot_temp_c": 38.2890842881054,
     "max_hotspot_temp_c": 46.0,
-    "total_q_reject_gwth": 143.3739215513751,
-    "total_evap_m3s": 17.92291719779799,
-    "total_water_deficit_m3s": 8.907818059100272
+    "total_q_reject_gwth": 141.26639304536337,
+    "total_evap_m3s": 17.305610326090672,
+    "total_water_deficit_m3s": 8.91008368482554
   },
   "act3": {
     "scenario_totals_gw": {
@@ -64,9 +66,9 @@
     "severe_storage_delta_mcm": 250.21945911943692
   },
   "perf": {
-    "ms_without_thermal": 315.55709716243047,
-    "ms_with_thermal_numba": 304.88869450831163,
-    "ms_with_thermal_ml": 331.9235971721355,
-    "ml_overhead_pct": 5.186541566289193
+    "ms_without_thermal": 329.60323616862297,
+    "ms_with_thermal_numba": 315.36527766729705,
+    "ms_with_thermal_ml": 333.2303403294645,
+    "ml_overhead_pct": 1.1004455547839243
   }
 }

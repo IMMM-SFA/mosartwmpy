@@ -2,10 +2,10 @@ mosartwmpy.thermal_pond API
 ===========================
 
 The ``mosartwmpy.thermal_pond`` extension couples sub-grid thermoelectric cooling-pond physics,
-``ThermalPondOperator`` v2 (Landsat 8/9 + ECOSTRESS diurnal neural operator), Rankine condenser
-backpressure and safety trips, exact mass-conserving two-way forced evaporation feedback, and an
-**opt-in** 1D river-network & GRanD reservoir heat transport model (``thermal_pond.river_heat.enabled``)
-into ``mosartwmpy``.
+``ThermalPondOperator`` v2 (Landsat 8/9 + ECOSTRESS + EPA CAMD hourly CEMS diurnal neural
+operator), Rankine condenser backpressure and safety trips, exact mass-conserving two-way forced
+evaporation feedback, and an **opt-in** 1D river-network & GRanD reservoir heat transport model
+(``thermal_pond.river_heat.enabled``) into ``mosartwmpy``.
 
 For operating modes, architecture, configuration reference, BMI variables, and end-to-end tutorials,
 see :doc:`THERMAL_POND` and :doc:`THERMAL_STORYLINE`.

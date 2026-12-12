@@ -89,6 +89,7 @@ class ThermalPondOperatorTest(unittest.TestCase):
                 self.assertEqual(adapter.forcing_dim, 40)
                 self.assertEqual(adapter.n_params, 28064)
                 self.assertIn("ecostress-c2", adapter.sensors)
+                self.assertIn("epacamd-cems-hourly-hybrid_tau", adapter.operational_forcing)
                 self.assertGreater(len(adapter.matched_fleet_idx), 70)
 
                 t0 = time.perf_counter()
